@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
@@ -25,26 +26,15 @@ class OrdersScreen extends StatelessWidget {
 class _OrdersView extends StatelessWidget {
   const _OrdersView();
 
-  static const Color _background = Color(0xFFFFFFFF);
-  static const Color _primary = Color(0xFF36608D);
-  static const Color _text = Color(0xFF181D1A);
-  static const Color _muted = Color(0xFF526173);
-  static const Color _border = Color(0xFFDCE3EB);
-  static const Color _card = Color(0xFFFFFFFF);
-
-  static const Color _buyBackground = Color(0xFFE7EFF6);
-  static const Color _buyText = Color(0xFF36608D);
-
-  static const Color _sellBackground = Color(0xFFFFDAD6);
-  static const Color _sellText = Color(0xFFBA1A1A);
-
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
     return Scaffold(
-      backgroundColor: _background,
+      backgroundColor: colors.surface,
       appBar: AppBar(
-        backgroundColor: _background,
-        foregroundColor: _text,
+        backgroundColor: colors.surface,
+        foregroundColor: colors.onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
@@ -53,25 +43,31 @@ class _OrdersView extends StatelessWidget {
           onPressed: () => Navigator.maybePop(context),
           icon: const Icon(Icons.arrow_back),
         ),
-        title: const Text(
+        title: Text(
           'Order History',
           style: TextStyle(
-            color: _text,
+            color: colors.onSurface,
             fontSize: 20,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.2,
           ),
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: _border),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: colors.outlineVariant,
+          ),
         ),
       ),
       body: BlocBuilder<OrdersBloc, OrdersState>(
         builder: (context, state) {
           if (state.isLoading && state.orders.isEmpty) {
-            return const Center(
-              child: CircularProgressIndicator(color: _primary),
+            return Center(
+              child: CircularProgressIndicator(
+                color: colors.primary,
+              ),
             );
           }
 
@@ -85,7 +81,7 @@ class _OrdersView extends StatelessWidget {
           }
 
           return RefreshIndicator(
-            color: _primary,
+            color: colors.primary,
             onRefresh: () async {
               context.read<OrdersBloc>().add(const LoadOrdersEvent());
             },
@@ -132,14 +128,16 @@ class _OrdersView extends StatelessWidget {
                                 vertical: 7,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF0F5F0),
-                                border: Border.all(color: _border),
+                                color: colors.surfaceContainerHighest,
+                                border: Border.all(
+                                  color: colors.outlineVariant,
+                                ),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 '${state.orders.length} Orders',
-                                style: const TextStyle(
-                                  color: _muted,
+                                style: TextStyle(
+                                  color: colors.onSurfaceVariant,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   fontFamily: 'monospace',
@@ -188,22 +186,33 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
     return Material(
-      color: selected ? _OrdersView._primary : const Color(0xFFF0F5F0),
+      color: selected
+          ? colors.primary
+          : colors.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(30),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(30),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 8,
+          ),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(30),
-            border: selected ? null : Border.all(color: _OrdersView._border),
+            border: selected
+                ? null
+                : Border.all(color: colors.outlineVariant),
           ),
           child: Text(
             label,
             style: TextStyle(
-              color: selected ? Colors.white : _OrdersView._muted,
+              color: selected
+                  ? colors.onPrimary
+                  : colors.onSurfaceVariant,
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
@@ -221,14 +230,32 @@ class _OrderHistoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isBuy = order.side == OrderSide.buy;
+
+    final buyBackground = isDark
+        ? const Color(0xFF183B2D)
+        : const Color(0xFFE7F5EC);
+
+    final buyText = isDark
+        ? const Color(0xFF81C995)
+        : const Color(0xFF16834A);
+
+    final sellBackground = isDark
+        ? const Color(0xFF492323)
+        : const Color(0xFFFFE8E6);
+
+    final sellText = isDark
+        ? const Color(0xFFFF9B91)
+        : const Color(0xFFBA1A1A);
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _OrdersView._card,
-        border: Border.all(color: _OrdersView._border),
+        color: colors.surface,
+        border: Border.all(color: colors.outlineVariant),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -242,17 +269,13 @@ class _OrderHistoryCard extends StatelessWidget {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: isBuy
-                      ? _OrdersView._buyBackground
-                      : _OrdersView._sellBackground,
+                  color: isBuy ? buyBackground : sellBackground,
                   borderRadius: BorderRadius.circular(5),
                 ),
                 child: Text(
                   isBuy ? 'BUY' : 'SELL',
                   style: TextStyle(
-                    color: isBuy
-                        ? _OrdersView._buyText
-                        : _OrdersView._sellText,
+                    color: isBuy ? buyText : sellText,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
@@ -264,8 +287,8 @@ class _OrderHistoryCard extends StatelessWidget {
                   order.symbol,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: _OrdersView._text,
+                  style: TextStyle(
+                    color: colors.onSurface,
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
@@ -274,8 +297,8 @@ class _OrderHistoryCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 _money(order.orderValuePaise),
-                style: const TextStyle(
-                  color: _OrdersView._text,
+                style: TextStyle(
+                  color: colors.onSurface,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   fontFamily: 'monospace',
@@ -291,8 +314,8 @@ class _OrderHistoryCard extends StatelessWidget {
                   '${order.quantity} shares @ ${_money(order.executionPricePaise)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: _OrdersView._muted,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
                     fontSize: 11,
                     fontFamily: 'monospace',
                     fontWeight: FontWeight.w500,
@@ -303,8 +326,8 @@ class _OrderHistoryCard extends StatelessWidget {
               Text(
                 _formatDate(order.createdAt),
                 textAlign: TextAlign.end,
-                style: const TextStyle(
-                  color: _OrdersView._muted,
+                style: TextStyle(
+                  color: colors.onSurfaceVariant,
                   fontSize: 11,
                 ),
               ),
@@ -316,7 +339,7 @@ class _OrderHistoryCard extends StatelessWidget {
               Icon(
                 Icons.receipt_long_outlined,
                 size: 13,
-                color: _OrdersView._muted.withValues(alpha: 0.8),
+                color: colors.onSurfaceVariant.withValues(alpha: 0.8),
               ),
               const SizedBox(width: 5),
               Expanded(
@@ -324,8 +347,8 @@ class _OrderHistoryCard extends StatelessWidget {
                   'ID: ${order.id}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: _OrdersView._muted,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
                     fontSize: 10,
                     fontFamily: 'monospace',
                   ),
@@ -335,8 +358,8 @@ class _OrderHistoryCard extends StatelessWidget {
                 _statusLabel(order.status),
                 style: TextStyle(
                   color: order.status == OrderStatus.executed
-                      ? const Color(0xFF047857)
-                      : const Color(0xFFBA1A1A),
+                      ? buyText
+                      : sellText,
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                 ),
@@ -360,10 +383,13 @@ class _OrderHistoryCard extends StatelessWidget {
   String _formatDate(DateTime date) {
     final local = date.toLocal();
     final now = DateTime.now();
+
     final isToday = local.year == now.year &&
         local.month == now.month &&
         local.day == now.day;
+
     final yesterday = now.subtract(const Duration(days: 1));
+
     final isYesterday = local.year == yesterday.year &&
         local.month == yesterday.month &&
         local.day == yesterday.day;
@@ -378,6 +404,7 @@ class _OrderHistoryCard extends StatelessWidget {
     final day = local.day.toString().padLeft(2, '0');
     final month = local.month.toString().padLeft(2, '0');
     final year = local.year;
+
     return '$day/$month/$year · $time';
   }
 }
@@ -387,6 +414,8 @@ class _EmptyOrdersView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 72),
       child: Column(
@@ -394,23 +423,23 @@ class _EmptyOrdersView extends StatelessWidget {
           Icon(
             Icons.receipt_long_outlined,
             size: 54,
-            color: _OrdersView._muted.withValues(alpha: 0.65),
+            color: colors.onSurfaceVariant.withValues(alpha: 0.65),
           ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'No Orders Found',
             style: TextStyle(
-              color: _OrdersView._text,
+              color: colors.onSurface,
               fontSize: 18,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 7),
-          const Text(
+          Text(
             'Your Buy and Sell orders will appear here.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: _OrdersView._muted,
+              color: colors.onSurfaceVariant,
               fontSize: 13,
             ),
           ),
@@ -431,6 +460,8 @@ class _ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -440,14 +471,16 @@ class _ErrorView extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _OrdersView._muted),
+              style: TextStyle(
+                color: colors.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 14),
             ElevatedButton(
               onPressed: onRetry,
               style: ElevatedButton.styleFrom(
-                backgroundColor: _OrdersView._primary,
-                foregroundColor: Colors.white,
+                backgroundColor: colors.primary,
+                foregroundColor: colors.onPrimary,
               ),
               child: const Text('Retry'),
             ),

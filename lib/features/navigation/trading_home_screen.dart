@@ -1,46 +1,58 @@
 
-  import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
-  import '../market/pages/market_screen.dart';
-  import '../orders/pages/orders_screen.dart';
-  import '../portfolio/pages/portfolio_screen.dart';
-  import '../watchlist/pages/watchlist_screen.dart';
+import '../market/pages/market_screen.dart';
+import '../orders/pages/orders_screen.dart';
+import '../portfolio/pages/portfolio_screen.dart';
+import '../watchlist/pages/watchlist_screen.dart';
 
-  class TradingHomeScreen extends StatefulWidget {
-    const TradingHomeScreen({super.key});
+class TradingHomeScreen extends StatefulWidget {
+  const TradingHomeScreen({super.key});
 
-    @override
-    State<TradingHomeScreen> createState() => _TradingHomeScreenState();
-  }
+  @override
+  State<TradingHomeScreen> createState() => _TradingHomeScreenState();
+}
 
-  class _TradingHomeScreenState extends State<TradingHomeScreen> {
-    int selectedIndex = 0;
+class _TradingHomeScreenState extends State<TradingHomeScreen> {
+  int selectedIndex = 0;
 
-    // Change this key to recreate OrdersScreen and reload its data.
-    int ordersRefreshKey = 0;
-    int portfolioRefreshKey = 0;
+  int ordersRefreshKey = 0;
+  int portfolioRefreshKey = 0;
 
+  @override
+  Widget build(BuildContext context) {
+    final List<Widget> screens = [
+      const MarketScreen(),
+      const WatchlistScreen(),
+      PortfolioScreen(
+        key: ValueKey(portfolioRefreshKey),
+      ),
+      OrdersScreen(
+        key: ValueKey(ordersRefreshKey),
+      ),
+    ];
 
-    @override
-    Widget build(BuildContext context) {
-      final List<Widget> screens = [
-        const MarketScreen(),
-        const WatchlistScreen(),
-        PortfolioScreen(
-          key: ValueKey(portfolioRefreshKey),
-        ),
-        OrdersScreen(
-          key: ValueKey(ordersRefreshKey),
-        ),
-      ];
+    return PopScope(
+      // Allow app exit only when Market is selected.
+      canPop: selectedIndex == 0,
 
-      return Scaffold(
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && selectedIndex != 0) {
+          setState(() {
+            selectedIndex = 0;
+          });
+        }
+      },
+
+      child: Scaffold(
         body: IndexedStack(
           index: selectedIndex,
           children: screens,
         ),
+
         bottomNavigationBar: NavigationBar(
           selectedIndex: selectedIndex,
+
           onDestinationSelected: (index) {
             setState(() {
               selectedIndex = index;
@@ -54,6 +66,7 @@
               }
             });
           },
+
           destinations: const [
             NavigationDestination(
               icon: Icon(Icons.show_chart),
@@ -76,6 +89,7 @@
             ),
           ],
         ),
-      );
-    }
+      ),
+    );
   }
+}
