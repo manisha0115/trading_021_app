@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../di/injection.dart';
+import '../../../domain/entities/price_tick.dart';
+import '../../../domain/entities/stock.dart';
 import '../../../domain/repositories/market_repository.dart';
 import '../../stock_detail/pages/stock_details_screen.dart';
 import '../bloc/market_bloc.dart';
@@ -29,18 +31,77 @@ class MarketView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        title: const Text(
-          'Trading App',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: colors.surface,
+        foregroundColor: colors.onSurface,
+        titleSpacing: 16,
+        title: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.primary,
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: Text(
+                '021',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: colors.onPrimary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'Market Overview',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.3,
+              ),
+            ),
+          ],
         ),
         actions: [
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.notifications_none),
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.tertiaryContainer,
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.bolt,
+                      size: 15,
+                      color: colors.onTertiaryContainer,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      'Live',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onTertiaryContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -54,161 +115,126 @@ class MarketView extends StatelessWidget {
 
           if (state.errorMessage != null) {
             return Center(
-              child: Text(state.errorMessage!),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  state.errorMessage!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: colors.error),
+                ),
+              ),
             );
           }
 
-          return Column(
-            children: [
-              // Market index cards
-              _buildMarketIndices(context),
+          final stocks = state.visibleStocks;
+          final gainers =
+              stocks.where((stock) => stock.changePaise > 0).length;
+          final losers =
+              stocks.where((stock) => stock.changePaise < 0).length;
 
-              // Stock heading
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+            children: [
+              _buildMarketIndices(context),
+              const SizedBox(height: 16),
+
+              _sectionHeader(
+                context,
+                title: 'Market Stocks',
+                trailing: '${stocks.length} NSE equities',
+              ),
+              const SizedBox(height: 10),
+
+              _buildSearch(context, colors),
+              const SizedBox(height: 12),
+
+              _buildFilters(context, state),
+              const SizedBox(height: 14),
+
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Market Stocks',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
+                    Text(
+                      'NSE EQUITIES · SINGLE FEED',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        letterSpacing: 0.45,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '$gainers Up',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: const Color(0xFF047857),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 7),
+                      child: Text(
+                        '·',
+                        style: TextStyle(color: colors.outline),
                       ),
                     ),
                     Text(
-                      '${state.visibleStocks.length} Stocks',
-                      style: const TextStyle(color: Colors.grey),
+                      '$losers Down',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: const Color(0xFFBA1A1A),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(height: 10),
 
-              // Search
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: TextField(
-                  onChanged: (value) {
-                    context.read<MarketBloc>().add(
-                      SearchStocksEvent(query: value),
-                    );
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Search company or symbol',
-                    prefixIcon: const Icon(Icons.search),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+              if (stocks.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 44),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.search_off_rounded,
+                          size: 34,
+                          color: colors.onSurfaceVariant,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'No stocks found',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              // Filters
-              _buildFilters(context, state),
-
-              const SizedBox(height: 8),
-
-              // Stock list
-              Expanded(
-                child: state.visibleStocks.isEmpty
-                    ? const Center(
-                  child: Text('No stocks found'),
                 )
-                    : ListView.builder(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
+              else
+                ...stocks.map(
+                      (stock) => _LiveStockPriceTile(
+                    key: ValueKey(stock.symbol),
+                    symbol: stock.symbol,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => StockDetailsScreen(
+                            symbol: stock.symbol,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                  itemCount: state.visibleStocks.length,
-                  itemBuilder: (context, index) {
-                    final stock = state.visibleStocks[index];
-                    final isPositive = stock.changePaise >= 0;
-
-                    return Card(
-                      color: Colors.white,
-                      elevation: 0,
-                      margin: const EdgeInsets.symmetric(
-                        vertical: 5,
-                      ),
-                      child: ListTile(
-                        contentPadding:
-                        const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 5,
-                        ),
-                        leading: CircleAvatar(
-                          backgroundColor:
-                          const Color(0xFFE3F2FD),
-                          child: Text(
-                            stock.symbol.substring(0, 1),
-                            style: const TextStyle(
-                              color: Color(0xFF1565C0),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        title: Text(
-                          stock.symbol,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        subtitle: Text(
-                          stock.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: Column(
-                          mainAxisAlignment:
-                          MainAxisAlignment.center,
-                          crossAxisAlignment:
-                          CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              '₹${stock.price.toStringAsFixed(2)}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              '${isPositive ? '+' : ''}'
-                                  '${stock.changePercent.toStringAsFixed(2)}%',
-                              style: TextStyle(
-                                color: isPositive
-                                    ? Colors.green
-                                    : Colors.red,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => StockDetailsScreen(
-                                symbol: stock.symbol,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    );
-                  },
                 ),
-              ),
             ],
           );
         },
       ),
     );
   }
-
-
 
   Widget _buildMarketIndices(BuildContext context) {
     return Row(
@@ -217,18 +243,18 @@ class MarketView extends StatelessWidget {
           child: _indexCard(
             context: context,
             name: 'NIFTY 50',
-            value: '26,250.30',
-            change: '+0.85%',
+            value: '24,368.40',
+            change: '+0.64%',
             positive: true,
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(
           child: _indexCard(
             context: context,
             name: 'SENSEX',
-            value: '85,400.50',
-            change: '+0.72%',
+            value: '80,142.15',
+            change: '+0.58%',
             positive: true,
           ),
         ),
@@ -243,72 +269,136 @@ class MarketView extends StatelessWidget {
     required String change,
     required bool positive,
   }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => IndexDetailsScreen(indexName: name),
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Material(
+      color: colors.surface,
+      borderRadius: BorderRadius.circular(9),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(9),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => IndexDetailsScreen(indexName: name),
+            ),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: colors.outlineVariant),
           ),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              name,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      name,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.35,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    change,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: positive
+                          ? const Color(0xFF047857)
+                          : const Color(0xFFBA1A1A),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
+              const SizedBox(height: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              change,
-              style: TextStyle(
-                color: positive ? Colors.green : Colors.red,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'View Chart →',
-              style: TextStyle(
-                color: Colors.blue,
-                fontSize: 12,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
+  Widget _sectionHeader(
+      BuildContext context, {
+        required String title,
+        required String trailing,
+      }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
+    return Row(
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const Spacer(),
+        Text(
+          trailing,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
 
+  Widget _buildSearch(BuildContext context, ColorScheme colors) {
+    return TextField(
+      onChanged: (value) {
+        context.read<MarketBloc>().add(
+          SearchStocksEvent(query: value),
+        );
+      },
+      style: TextStyle(color: colors.onSurface),
+      decoration: InputDecoration(
+        hintText: 'Search company or symbol',
+        hintStyle: TextStyle(color: colors.onSurfaceVariant),
+        prefixIcon: Icon(
+          Icons.search,
+          color: colors.onSurfaceVariant,
+        ),
+        filled: true,
+        fillColor: colors.surfaceContainerLow,
+        contentPadding: const EdgeInsets.symmetric(vertical: 13),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: colors.outlineVariant),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: colors.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: colors.primary, width: 1.3),
+        ),
+      ),
+    );
+  }
 
+  Widget _buildFilters(BuildContext context, MarketState state) {
+    final colors = Theme.of(context).colorScheme;
 
-
-  Widget _buildFilters(
-      BuildContext context,
-      MarketState state,
-      ) {
     final filters = [
       {'label': 'All', 'value': MarketFilter.all},
       {'label': 'Gainers', 'value': MarketFilter.gainers},
@@ -318,7 +408,6 @@ class MarketView extends StatelessWidget {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         children: filters.map((filter) {
           final value = filter['value'] as MarketFilter;
@@ -329,6 +418,24 @@ class MarketView extends StatelessWidget {
             child: ChoiceChip(
               label: Text(filter['label'] as String),
               selected: selected,
+              showCheckmark: false,
+              selectedColor: colors.primary,
+              backgroundColor: colors.surface,
+              labelStyle: TextStyle(
+                color: selected
+                    ? colors.onPrimary
+                    : colors.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+              side: BorderSide(
+                color: selected
+                    ? colors.primary
+                    : colors.outlineVariant,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(7),
+              ),
               onSelected: (_) {
                 context.read<MarketBloc>().add(
                   ChangeMarketFilterEvent(filter: value),
@@ -337,6 +444,225 @@ class MarketView extends StatelessWidget {
             ),
           );
         }).toList(),
+      ),
+    );
+  }
+}
+
+class _LiveStockPriceTile extends StatelessWidget {
+  final String symbol;
+  final VoidCallback onTap;
+
+  const _LiveStockPriceTile({
+    super.key,
+    required this.symbol,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocSelector<
+        MarketBloc,
+        MarketState,
+        ({Stock? stock, PriceTick? tick})>(
+      selector: (state) {
+        Stock? selectedStock;
+
+        for (final item in state.visibleStocks) {
+          if (item.symbol == symbol) {
+            selectedStock = item;
+            break;
+          }
+        }
+
+        return (
+        stock: selectedStock,
+        tick: state.latestTicks[symbol],
+        );
+      },
+      builder: (context, data) {
+        final stock = data.stock;
+
+        if (stock == null) {
+          return const SizedBox.shrink();
+        }
+
+        return _StockPriceTile(
+          symbol: stock.symbol,
+          name: stock.name,
+          price: stock.price,
+          changePercent: stock.changePercent,
+          changePaise: stock.changePaise,
+          tick: data.tick,
+          onTap: onTap,
+        );
+      },
+    );
+  }
+}
+
+class _StockPriceTile extends StatelessWidget {
+  final String symbol;
+  final String name;
+  final double price;
+  final double changePercent;
+  final int changePaise;
+  final VoidCallback onTap;
+  final PriceTick? tick;
+
+  const _StockPriceTile({
+    required this.symbol,
+    required this.name,
+    required this.price,
+    required this.changePercent,
+    required this.changePaise,
+    required this.onTap,
+    this.tick,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    final isGain = changePaise >= 0;
+
+    final movementColor = isGain
+        ? const Color(0xFF047857)
+        : const Color(0xFFBA1A1A);
+
+    final movementContainer = isGain
+        ? const Color(0xFFBDFFDF)
+        : const Color(0xFFFFDAD6);
+
+    final sign = isGain ? '+' : '-';
+
+    final flashColor = tick?.direction == PriceDirection.up
+        ? const Color(0xFFBDFFDF)
+        : tick?.direction == PriceDirection.down
+        ? const Color(0xFFFFDAD6)
+        : colors.surface;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(7),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(7),
+          child: TweenAnimationBuilder<Color?>(
+            key: ValueKey(tick?.timestamp),
+            duration: const Duration(milliseconds: 500),
+            tween: ColorTween(
+              begin: tick == null ? colors.surface : flashColor,
+              end: colors.surface,
+            ),
+            builder: (context, animatedColor, child) {
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: animatedColor,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: colors.outlineVariant),
+                ),
+                child: child,
+              );
+            },
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: colors.outlineVariant),
+                  ),
+                  child: Text(
+                    symbol.length > 2
+                        ? symbol.substring(0, 2)
+                        : symbol,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        symbol,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'NSE · $name',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '₹${price.toStringAsFixed(2)}',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '$sign₹${(changePaise.abs() / 100).toStringAsFixed(2)}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: movementColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 9),
+                Container(
+                  constraints: const BoxConstraints(minWidth: 64),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: movementContainer,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${isGain ? '+' : ''}${changePercent.toStringAsFixed(2)}%',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: movementColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

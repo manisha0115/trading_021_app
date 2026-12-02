@@ -1,6 +1,8 @@
 
 import 'package:equatable/equatable.dart';
+
 import '../../../domain/entities/stock.dart';
+import '../../../domain/entities/price_tick.dart';
 
 enum MarketFilter {
   all,
@@ -11,6 +13,7 @@ enum MarketFilter {
 
 class MarketState extends Equatable {
   final List<Stock> stocks;
+  final Map<String, PriceTick> latestTicks;
   final bool isLoading;
   final String searchQuery;
   final MarketFilter filter;
@@ -19,6 +22,7 @@ class MarketState extends Equatable {
 
   const MarketState({
     this.stocks = const [],
+    this.latestTicks = const {},
     this.isLoading = false,
     this.searchQuery = '',
     this.filter = MarketFilter.all,
@@ -53,6 +57,7 @@ class MarketState extends Equatable {
 
   MarketState copyWith({
     List<Stock>? stocks,
+    Map<String, PriceTick>? latestTicks,
     bool? isLoading,
     String? searchQuery,
     MarketFilter? filter,
@@ -62,6 +67,7 @@ class MarketState extends Equatable {
   }) {
     return MarketState(
       stocks: stocks ?? this.stocks,
+      latestTicks: latestTicks ?? this.latestTicks,
       isLoading: isLoading ?? this.isLoading,
       searchQuery: searchQuery ?? this.searchQuery,
       filter: filter ?? this.filter,
@@ -73,6 +79,7 @@ class MarketState extends Equatable {
   @override
   List<Object?> get props => [
     stocks,
+    latestTicks,
     isLoading,
     searchQuery,
     filter,

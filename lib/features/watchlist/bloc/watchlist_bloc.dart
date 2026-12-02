@@ -1,8 +1,11 @@
 
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../domain/entities/stock.dart';
 import '../../../domain/entities/watchlist.dart';
+import '../../../domain/entities/price_tick.dart';
 import '../../../domain/repositories/market_repository.dart';
 import '../../../domain/repositories/watchlist_repository.dart';
 import 'watchlist_event.dart';
@@ -11,6 +14,8 @@ import 'watchlist_state.dart';
 class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
   final WatchlistRepository watchlistRepository;
   final MarketRepository marketRepository;
+
+  StreamSubscription<PriceTick>? _priceSubscription;
 
   WatchlistBloc({
     required this.watchlistRepository,
@@ -24,18 +29,51 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
     on<AddStockToWatchlistEvent>(_onAddStock);
     on<RemoveStockFromWatchlistEvent>(_onRemoveStock);
     on<ReorderWatchlistStocksEvent>(_onReorder);
+
+    // Listen to shared market price updates.
+    _priceSubscription = marketRepository.priceUpdates.listen(
+      _onPriceUpdate,
+    );
+  }
+
+  // Update stock price by symbol, never by list index.
+  void _onPriceUpdate(PriceTick tick) {
+    if (isClosed) return;
+
+    final stockExists = state.stocks.any(
+          (stock) => stock.symbol == tick.symbol,
+    );
+
+    if (!stockExists) return;
+
+    final updatedStocks = state.stocks.map((stock) {
+      if (stock.symbol == tick.symbol) {
+        return stock.copyWith(
+          pricePaise: tick.pricePaise,
+        );
+      }
+
+      return stock;
+    }).toList();
+
+    emit(state.copyWith(stocks: updatedStocks));
   }
 
   Future<void> _onLoad(
       LoadWatchlistsEvent event,
       Emitter<WatchlistState> emit,
       ) async {
-    emit(state.copyWith(isLoading: true, clearError: true));
+    emit(state.copyWith(
+      isLoading: true,
+      clearError: true,
+    ));
 
     try {
+      // Restore saved watchlists.
       final savedWatchlists =
       await watchlistRepository.getWatchlists();
 
+      // Get latest prices from shared market feed.
       final currentPrices = marketRepository.currentPrices;
 
       final updatedStocks = marketRepository.getStocks().map((stock) {
@@ -48,12 +86,13 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
 
       var watchlists = savedWatchlists;
 
+      // Create an empty default watchlist for first-time users.
       if (watchlists.isEmpty) {
         watchlists = [
           Watchlist(
             id: DateTime.now().microsecondsSinceEpoch.toString(),
             name: 'My Watchlist',
-            stockSymbols: ['RELIANCE', 'TCS', 'INFY'],
+            stockSymbols: [],
             createdAt: DateTime.now(),
           ),
         ];
@@ -69,7 +108,7 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
         clearError: true,
       ));
 
-      // Reuse the app-wide price feed.
+      // Start the shared market feed.
       marketRepository.startPriceFeed();
     } catch (error) {
       emit(state.copyWith(
@@ -79,6 +118,7 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
     }
   }
 
+  // Save watchlists locally.
   Future<void> _save(
       List<Watchlist> watchlists,
       Emitter<WatchlistState> emit, {
@@ -93,6 +133,7 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
     ));
   }
 
+  // Create watchlist.
   Future<void> _onCreate(
       CreateWatchlistEvent event,
       Emitter<WatchlistState> emit,
@@ -108,7 +149,10 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
       createdAt: DateTime.now(),
     );
 
-    final updated = [...state.watchlists, watchlist];
+    final updated = [
+      ...state.watchlists,
+      watchlist,
+    ];
 
     await _save(
       updated,
@@ -117,6 +161,7 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
     );
   }
 
+  // Rename watchlist.
   Future<void> _onRename(
       RenameWatchlistEvent event,
       Emitter<WatchlistState> emit,
@@ -129,12 +174,14 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
       if (watchlist.id == event.id) {
         return watchlist.copyWith(name: name);
       }
+
       return watchlist;
     }).toList();
 
     await _save(updated, emit);
   }
 
+  // Delete watchlist.
   Future<void> _onDelete(
       DeleteWatchlistEvent event,
       Emitter<WatchlistState> emit,
@@ -149,39 +196,59 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
         ? updated.first.id
         : state.selectedWatchlistId;
 
-    await _save(updated, emit, selectedId: selectedId);
+    await _save(
+      updated,
+      emit,
+      selectedId: selectedId,
+    );
   }
 
+  // Select watchlist.
   void _onSelect(
       SelectWatchlistEvent event,
       Emitter<WatchlistState> emit,
       ) {
-    emit(state.copyWith(selectedWatchlistId: event.id));
+    emit(state.copyWith(
+      selectedWatchlistId: event.id,
+    ));
   }
 
+  // Add stock to selected watchlist.
   Future<void> _onAddStock(
       AddStockToWatchlistEvent event,
       Emitter<WatchlistState> emit,
       ) async {
     final selected = state.selectedWatchlist;
 
-    if (selected == null ||
-        selected.stockSymbols.contains(event.symbol)) {
+    if (selected == null) return;
+
+    // Prevent duplicate stocks.
+    if (selected.stockSymbols.contains(event.symbol)) return;
+
+    // Only allow stocks from the available stock list.
+    if (!state.stocks.any(
+          (stock) => stock.symbol == event.symbol,
+    )) {
       return;
     }
 
     final updated = state.watchlists.map((watchlist) {
       if (watchlist.id == selected.id) {
         return watchlist.copyWith(
-          stockSymbols: [...watchlist.stockSymbols, event.symbol],
+          stockSymbols: [
+            ...watchlist.stockSymbols,
+            event.symbol,
+          ],
         );
       }
+
       return watchlist;
     }).toList();
 
     await _save(updated, emit);
   }
 
+  // Remove stock from selected watchlist.
   Future<void> _onRemoveStock(
       RemoveStockFromWatchlistEvent event,
       Emitter<WatchlistState> emit,
@@ -198,12 +265,14 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
               .toList(),
         );
       }
+
       return watchlist;
     }).toList();
 
     await _save(updated, emit);
   }
 
+  // Reorder stocks.
   Future<void> _onReorder(
       ReorderWatchlistStocksEvent event,
       Emitter<WatchlistState> emit,
@@ -212,7 +281,9 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
 
     if (selected == null) return;
 
-    final symbols = List<String>.from(selected.stockSymbols);
+    final symbols = List<String>.from(
+      selected.stockSymbols,
+    );
 
     var newIndex = event.newIndex;
 
@@ -228,15 +299,26 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
     }
 
     final symbol = symbols.removeAt(event.oldIndex);
+
     symbols.insert(newIndex, symbol);
 
     final updated = state.watchlists.map((watchlist) {
       if (watchlist.id == selected.id) {
-        return watchlist.copyWith(stockSymbols: symbols);
+        return watchlist.copyWith(
+          stockSymbols: symbols,
+        );
       }
+
       return watchlist;
     }).toList();
 
     await _save(updated, emit);
+  }
+
+  // Cancel price stream subscription.
+  @override
+  Future<void> close() async {
+    await _priceSubscription?.cancel();
+    return super.close();
   }
 }

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -30,7 +29,6 @@ class _PinLockScreenState extends State<PinLockScreen> {
     checkPin();
   }
 
-  // Check whether PIN already exists
   Future<void> checkPin() async {
     try {
       final savedPin = await storage.read(key: 'user_pin');
@@ -53,18 +51,14 @@ class _PinLockScreenState extends State<PinLockScreen> {
     }
   }
 
-  // Numeric keypad input
   void onNumberTap(String number) {
-    if (isVerifying || enteredPin.length >= pinLength) {
-      return;
-    }
+    if (isVerifying || enteredPin.length >= pinLength) return;
 
     setState(() {
       enteredPin += number;
     });
   }
 
-  // Backspace
   void onDelete() {
     if (isVerifying || enteredPin.isEmpty) return;
 
@@ -73,11 +67,8 @@ class _PinLockScreenState extends State<PinLockScreen> {
     });
   }
 
-  // Verify or create PIN
   Future<void> verifyPin() async {
-    if (!mounted || isVerifying || enteredPin.length != pinLength) {
-      return;
-    }
+    if (!mounted || isVerifying || enteredPin.length != pinLength) return;
 
     setState(() {
       isVerifying = true;
@@ -85,7 +76,6 @@ class _PinLockScreenState extends State<PinLockScreen> {
 
     try {
       if (isFirstTime) {
-        // First step: Create PIN
         if (!isConfirming) {
           firstPin = enteredPin;
 
@@ -94,19 +84,13 @@ class _PinLockScreenState extends State<PinLockScreen> {
             isConfirming = true;
             isVerifying = false;
           });
-
           return;
         }
 
-        // Second step: Confirm PIN
         if (firstPin == enteredPin) {
-          await storage.write(
-            key: 'user_pin',
-            value: enteredPin,
-          );
+          await storage.write(key: 'user_pin', value: enteredPin);
 
           if (!mounted) return;
-
           openMarketScreen();
         } else {
           setState(() {
@@ -119,7 +103,6 @@ class _PinLockScreenState extends State<PinLockScreen> {
           showError('PIN does not match. Create your PIN again.');
         }
       } else {
-        // Verify existing PIN
         final savedPin = await storage.read(key: 'user_pin');
 
         if (!mounted) return;
@@ -148,7 +131,6 @@ class _PinLockScreenState extends State<PinLockScreen> {
     }
   }
 
-  // Navigate to Trading Home screen
   void openMarketScreen() {
     Navigator.pushReplacement(
       context,
@@ -158,217 +140,227 @@ class _PinLockScreenState extends State<PinLockScreen> {
     );
   }
 
-  // Show error message
   void showError(String message) {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: Colors.red,
+        backgroundColor: Theme.of(context).colorScheme.error,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     if (isLoading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFF08090B),
+      return Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
         body: Center(
-          child: CircularProgressIndicator(
-            color: Colors.greenAccent,
-          ),
+          child: CircularProgressIndicator(color: colors.primary),
         ),
       );
     }
 
+    final instruction = isFirstTime
+        ? (isConfirming ? 'Confirm your 4-digit PIN' : 'Create your 4-digit PIN')
+        : 'Enter your 4-digit PIN';
+
     return Scaffold(
-      backgroundColor: const Color(0xFF08090B),
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 12,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Welcome text
-                const Text(
-                  'Welcome',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w600,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 30, 24, 24),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const SizedBox(height: 8),
+                      Column(
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: colors.primary,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              '021',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                color: colors.onPrimary,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 26),
+                          Text(
+                            'Welcome',
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            instruction,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 34),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: List.generate(pinLength, (index) {
+                                final filled = index < enteredPin.length;
+                                return AnimatedContainer(
+                                  duration: const Duration(milliseconds: 140),
+                                  margin: const EdgeInsets.symmetric(horizontal: 12),
+                                  width: 15,
+                                  height: 15,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: filled ? colors.primary : Colors.transparent,
+                                    border: Border.all(
+                                      color: filled ? colors.primary : colors.outline,
+                                      width: 1.8,
+                                    ),
+                                  ),
+                                );
+                              }),
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
+                              isVerifying
+                                  ? 'Verifying PIN...'
+                                  : isFirstTime
+                                  ? (isConfirming
+                                  ? 'Re-enter the PIN to confirm'
+                                  : 'Choose a secure PIN')
+                                  : 'Your account is protected',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Column(
+                        children: [
+                          GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: 12,
+                            gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 3,
+                              mainAxisSpacing: 10,
+                              crossAxisSpacing: 10,
+                              childAspectRatio: 1.75,
+                            ),
+                            itemBuilder: (context, index) {
+                              const values = [
+                                '1', '2', '3',
+                                '4', '5', '6',
+                                '7', '8', '9',
+                                '.', '0', 'delete',
+                              ];
+                              final value = values[index];
+
+                              if (value.isEmpty) return const SizedBox.shrink();
+
+                              final isDelete = value == 'delete';
+
+                              return Material(
+                                color: isDelete
+                                    ? colors.surfaceContainerLow
+                                    : colors.surface,
+                                borderRadius: BorderRadius.circular(8),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: isVerifying
+                                      ? null
+                                      : () {
+                                    if (isDelete) {
+                                      onDelete();
+                                    } else {
+                                      onNumberTap(value);
+                                    }
+                                  },
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: colors.outlineVariant,
+                                      ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: isDelete
+                                        ? Icon(
+                                      Icons.backspace_outlined,
+                                      color: colors.onSurface,
+                                      size: 23,
+                                    )
+                                        : Text(
+                                      value,
+                                      style: theme.textTheme.titleLarge?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        fontFeatures: const [],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 20),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 52,
+                            child: FilledButton(
+                              onPressed: enteredPin.length == pinLength && !isVerifying
+                                  ? verifyPin
+                                  : null,
+                              child: isVerifying
+                                  ? const SizedBox(
+                                width: 21,
+                                height: 21,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                                  : Text(
+                                isFirstTime
+                                    ? (isConfirming ? 'Confirm PIN' : 'Continue')
+                                    : 'Unlock',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                   ),
-                ),
-
-                const SizedBox(height: 10),
-
-                // PIN instruction
-                Text(
-                  isFirstTime
-                      ? (isConfirming
-                      ? 'Confirm your Trading PIN'
-                      : 'Create your Trading PIN')
-                      : 'Enter your Trading PIN',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 18,
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // PIN boxes
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(pinLength, (index) {
-                    final active = index == enteredPin.length;
-                    final filled = index < enteredPin.length;
-
-                    return Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 6),
-                      width: 62,
-                      height: 65,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF15171B),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: active
-                              ? Colors.greenAccent
-                              : const Color(0xFF292B30),
-                          width: active ? 2 : 1.5,
-                        ),
-                      ),
-                      child: Center(
-                        child: filled
-                            ? const Icon(
-                          Icons.circle,
-                          size: 13,
-                          color: Colors.white,
-                        )
-                            : null,
-                      ),
-                    );
-                  }),
-                ),
-
-                const SizedBox(height: 22),
-
-                // Numeric keypad
-                buildKeypad(),
-
-                const SizedBox(height: 15),
-
-                // Enter PIN button
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      onPressed:
-                      enteredPin.length == pinLength && !isVerifying
-                          ? verifyPin
-                          : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00C69A),
-                        disabledBackgroundColor: Colors.grey.shade800,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: isVerifying
-                          ? const SizedBox(
-                        height: 23,
-                        width: 23,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
-                      )
-                          : const Text(
-                        'Enter PIN',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 10),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // Numeric keypad
-  Widget buildKeypad() {
-    final numbers = [
-      '1', '2', '3',
-      '4', '5', '6',
-      '7', '8', '9',
-      '', '0', 'delete',
-    ];
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 15),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: numbers.length,
-        gridDelegate:
-        const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
-          mainAxisSpacing: 5,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.8,
-        ),
-        itemBuilder: (context, index) {
-          final value = numbers[index];
-
-          if (value.isEmpty) {
-            return const SizedBox();
-          }
-
-          return InkWell(
-            borderRadius: BorderRadius.circular(40),
-            onTap: isVerifying
-                ? null
-                : () {
-              if (value == 'delete') {
-                onDelete();
-              } else {
-                onNumberTap(value);
-              }
-            },
-            child: Center(
-              child: value == 'delete'
-                  ? const Icon(
-                Icons.backspace_outlined,
-                color: Colors.white,
-                size: 30,
-              )
-                  : Text(
-                value,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w500,
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

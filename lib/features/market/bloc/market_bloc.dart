@@ -3,8 +3,8 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../domain/entities/price_tick.dart';
 import '../../../domain/entities/stock.dart';
-
 import '../../../domain/repositories/market_repository.dart';
 import 'market_event.dart';
 import 'market_state.dart';
@@ -34,6 +34,18 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     ));
 
     try {
+      // Subscribe first so no price update is missed.
+      await _priceSubscription?.cancel();
+
+      _priceSubscription = marketRepository.priceUpdates.listen(
+            (tick) {
+          if (!isClosed) {
+            add(PriceTickReceivedEvent(tick: tick));
+          }
+        },
+      );
+
+      // Read the latest prices from the shared feed.
       final stocks = marketRepository.getStocks();
       final currentPrices = marketRepository.currentPrices;
 
@@ -51,16 +63,7 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
         clearError: true,
       ));
 
-      await _priceSubscription?.cancel();
-
-      _priceSubscription = marketRepository.priceUpdates.listen(
-            (tick) {
-          if (!isClosed) {
-            add(PriceTickReceivedEvent(tick: tick));
-          }
-        },
-      );
-
+      // Start only if the shared feed is not already running.
       marketRepository.startPriceFeed();
     } catch (error) {
       emit(state.copyWith(
@@ -74,14 +77,18 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
       SearchStocksEvent event,
       Emitter<MarketState> emit,
       ) {
-    emit(state.copyWith(searchQuery: event.query));
+    emit(state.copyWith(
+      searchQuery: event.query,
+    ));
   }
 
   void _onChangeFilter(
       ChangeMarketFilterEvent event,
       Emitter<MarketState> emit,
       ) {
-    emit(state.copyWith(filter: event.filter));
+    emit(state.copyWith(
+      filter: event.filter,
+    ));
   }
 
   void _onToggleWatchlist(
@@ -96,7 +103,9 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
       updated.add(event.symbol);
     }
 
-    emit(state.copyWith(watchlistSymbols: updated));
+    emit(state.copyWith(
+      watchlistSymbols: updated,
+    ));
   }
 
   void _onPriceTickReceived(
@@ -111,20 +120,32 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
 
     if (index == -1) return;
 
-    final updatedStocks = List<Stock>.from(state.stocks);
+    // Update only the stock that received a price tick.
+    final updatedStocks = List<Stock>.of(state.stocks);
 
     updatedStocks[index] = updatedStocks[index].copyWith(
       pricePaise: tick.pricePaise,
     );
 
-    emit(state.copyWith(stocks: updatedStocks));
+    // Store the latest tick for its individual stock row.
+    final updatedTicks = Map<String, PriceTick>.of(
+      state.latestTicks,
+    );
+
+    updatedTicks[tick.symbol] = tick;
+
+    emit(state.copyWith(
+      stocks: updatedStocks,
+      latestTicks: updatedTicks,
+    ));
   }
 
   @override
   Future<void> close() async {
+    // Cancel this screen's subscription only.
     await _priceSubscription?.cancel();
 
-    // Keep the shared price feed running.
+    // Do not stop the shared price feed here.
     return super.close();
   }
 }

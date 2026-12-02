@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:trading_021_app/app/theme/app_theme.dart';
 
 
 import '../features/auth/pages/pin_screen.dart';
@@ -11,11 +12,12 @@ class TradingApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Trading App',
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF1565C0),
-      ),
+
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+
+      themeMode: ThemeMode.system,
+
       home: const PinLockScreen(),
     );
   }

@@ -20,6 +20,8 @@ class StockDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final repository = getIt<MarketRepository>();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
     final stocks = repository.getStocks().where(
           (stock) => stock.symbol == symbol,
@@ -35,10 +37,16 @@ class StockDetailsScreen extends StatelessWidget {
     final stock = stocks.first;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text(stock.symbol),
-        backgroundColor: Colors.white,
+        title: const Text(
+          'Stock Details',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: colors.surface,
+        foregroundColor: colors.onSurface,
+        elevation: 0,
+        centerTitle: false,
       ),
       body: StreamBuilder<PriceTick>(
         stream: repository.priceUpdates.where(
@@ -46,99 +54,228 @@ class StockDetailsScreen extends StatelessWidget {
         ),
         builder: (context, snapshot) {
           final currentPricePaise =
-              repository.currentPrices[symbol] ??
-                  stock.pricePaise;
+              repository.currentPrices[symbol] ?? stock.pricePaise;
 
           final price = currentPricePaise / 100;
-          final change = currentPricePaise -
-              stock.previousClosePaise;
-          final changePercent =
-          stock.previousClosePaise == 0
+          final change =
+              currentPricePaise - stock.previousClosePaise;
+
+          final changePercent = stock.previousClosePaise == 0
               ? 0.0
               : change / stock.previousClosePaise * 100;
 
           final positive = change >= 0;
+          final priceColor = positive ? Colors.green : Colors.red;
 
           return Column(
             children: [
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                   children: [
-                    Text(
-                      stock.name,
-                      style: const TextStyle(
-                        color: Colors.black54,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '₹${price.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      '${positive ? '+' : ''}'
-                          '₹${(change / 100).toStringAsFixed(2)}'
-                          ' (${positive ? '+' : ''}'
-                          '${changePercent.toStringAsFixed(2)}%)',
-                      style: TextStyle(
-                        color: positive
-                            ? Colors.green
-                            : Colors.red,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    const Text(
-                      'Price Chart',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
+                    // Stock overview card
                     Container(
-                      height: 260,
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: colors.outlineVariant.withOpacity(0.5),
+                        ),
                       ),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
-                            mainAxisAlignment:
-                            MainAxisAlignment.spaceBetween,
+                          Row(
                             children: [
-                              Text(
-                                'DEMO PRICE HISTORY',
-                                style: TextStyle(
-                                  color: Colors.black54,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
+                              Container(
+                                height: 46,
+                                width: 46,
+                                decoration: BoxDecoration(
+                                  color: colors.primary.withOpacity(0.10),
+                                  borderRadius: BorderRadius.circular(13),
+                                ),
+                                child: Icon(
+                                  Icons.show_chart_rounded,
+                                  color: colors.primary,
+                                  size: 27,
                                 ),
                               ),
-                              Text(
-                                'NSE',
-                                style: TextStyle(
-                                  color: Colors.black54,
-                                  fontSize: 11,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      stock.symbol,
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                        color: colors.onSurface,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      stock.name,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colors.primary.withOpacity(0.10),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  stock.exchange,
+                                  style: TextStyle(
+                                    color: colors.primary,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 24),
+                          Text(
+                            'Current Market Price',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.onSurfaceVariant,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '₹${price.toStringAsFixed(2)}',
+                            style: TextStyle(
+                              fontSize: 32,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.8,
+                              color: colors.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Icon(
+                                positive
+                                    ? Icons.trending_up_rounded
+                                    : Icons.trending_down_rounded,
+                                color: priceColor,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                '${positive ? '+' : ''}'
+                                    '₹${(change / 100).toStringAsFixed(2)}'
+                                    ' (${positive ? '+' : ''}'
+                                    '${changePercent.toStringAsFixed(2)}%)',
+                                style: TextStyle(
+                                  color: priceColor,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Today',
+                                style: TextStyle(
+                                  color: colors.onSurfaceVariant,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    // Price chart heading
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Price Chart',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.primary.withOpacity(0.10),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            'NSE',
+                            style: TextStyle(
+                              color: colors.primary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Chart card
+                    Container(
+                      height: 260,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: colors.outlineVariant.withOpacity(0.5),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'DEMO PRICE HISTORY',
+                                style: TextStyle(
+                                  color: colors.onSurfaceVariant,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.7,
+                                ),
+                              ),
+                              Icon(
+                                Icons.bar_chart_rounded,
+                                color: colors.primary,
+                                size: 19,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
                           Expanded(
                             child: CustomPaint(
                               painter: CandleChartPainter(
                                 seed: symbol.hashCode,
+                                gridColor: colors.outlineVariant,
+                                upColor: colors.primary,
+                                downColor: Colors.red,
                               ),
                               child: const SizedBox.expand(),
                             ),
@@ -147,101 +284,182 @@ class StockDetailsScreen extends StatelessWidget {
                       ),
                     ),
 
-                    const SizedBox(height: 14),
-                    const Row(
-                      mainAxisAlignment:
-                      MainAxisAlignment.spaceAround,
-                      children: [
-                        _TimeButton(label: '1D', selected: true),
-                        _TimeButton(label: '1W'),
-                        _TimeButton(label: '1M'),
-                        _TimeButton(label: '3M'),
-                        _TimeButton(label: '1Y'),
-                      ],
+                    const SizedBox(height: 12),
+
+                    // Timeframe options
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _TimeButton(label: '1D', selected: true),
+                          _TimeButton(label: '1W'),
+                          _TimeButton(label: '1M'),
+                          _TimeButton(label: '3M'),
+                          _TimeButton(label: '1Y'),
+                        ],
+                      ),
                     ),
 
                     const SizedBox(height: 24),
-                    const Text(
+
+                    // Market information
+                    Text(
                       'Market Information',
                       style: TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w800,
+                        color: colors.onSurface,
                       ),
                     ),
                     const SizedBox(height: 12),
-                    _infoRow('Exchange', stock.exchange),
-                    _infoRow(
-                      'Previous Close',
-                      '₹${stock.previousClose.toStringAsFixed(2)}',
-                    ),
-                    _infoRow(
-                      'Volume',
-                      stock.volume.toString(),
-                    ),
-                    _infoRow('Symbol', stock.symbol),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'Prices and chart candles are simulated '
-                          'for this assignment, not live exchange data.',
-                      style: TextStyle(
-                        color: Colors.black54,
-                        fontSize: 12,
+
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: colors.outlineVariant.withOpacity(0.5),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          _infoRow(
+                            context,
+                            Icons.account_balance_outlined,
+                            'Exchange',
+                            stock.exchange,
+                          ),
+                          Divider(
+                            height: 1,
+                            color: colors.outlineVariant.withOpacity(0.5),
+                          ),
+                          _infoRow(
+                            context,
+                            Icons.currency_rupee_rounded,
+                            'Previous Close',
+                            '₹${stock.previousClose.toStringAsFixed(2)}',
+                          ),
+                          Divider(
+                            height: 1,
+                            color: colors.outlineVariant.withOpacity(0.5),
+                          ),
+                          _infoRow(
+                            context,
+                            Icons.bar_chart_rounded,
+                            'Volume',
+                            stock.volume.toString(),
+                          ),
+                          Divider(
+                            height: 1,
+                            color: colors.outlineVariant.withOpacity(0.5),
+                          ),
+                          _infoRow(
+                            context,
+                            Icons.tag_rounded,
+                            'Symbol',
+                            stock.symbol,
+                          ),
+                        ],
                       ),
                     ),
+
+                    const SizedBox(height: 18),
+
+
                   ],
                 ),
               ),
 
+              // Bottom BUY / SELL actions
               Container(
-                color: Colors.white,
-                padding: const EdgeInsets.fromLTRB(
-                  16, 12, 16, 20,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  border: Border(
+                    top: BorderSide(
+                      color: colors.outlineVariant.withOpacity(0.5),
+                    ),
+                  ),
                 ),
                 child: Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.all(15),
-                        ),
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  BuySellTicketScreen(
-                                    symbol: symbol,
-                                    side: OrderSide.sell,
-                                  ),
+                      child: SizedBox(
+                        height: 50,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
                             ),
-                          );
-                        },
-                        child: const Text('SELL'),
+                          ),
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => BuySellTicketScreen(
+                                  symbol: symbol,
+                                  side: OrderSide.sell,
+                                ),
+                              ),
+                            );
+                          },
+                          child: const Text(
+                            'SELL',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.all(15),
-                        ),
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  BuySellTicketScreen(
-                                    symbol: symbol,
-                                    side: OrderSide.buy,
-                                  ),
+                      child: SizedBox(
+                        height: 50,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colors.primary,
+                            foregroundColor: colors.onPrimary,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
                             ),
-                          );
-                        },
-                        child: const Text('BUY'),
+                          ),
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => BuySellTicketScreen(
+                                  symbol: symbol,
+                                  side: OrderSide.buy,
+                                ),
+                              ),
+                            );
+                          },
+                          child: const Text(
+                            'BUY',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -254,19 +472,40 @@ class StockDetailsScreen extends StatelessWidget {
     );
   }
 
-  static Widget _infoRow(String label, String value) {
+  static Widget _infoRow(
+      BuildContext context,
+      IconData icon,
+      String label,
+      String value,
+      ) {
+    final colors = Theme.of(context).colorScheme;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 13),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: const TextStyle(color: Colors.black54),
+          Icon(
+            icon,
+            color: colors.primary,
+            size: 19,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: colors.onSurfaceVariant,
+                fontSize: 13,
+              ),
+            ),
           ),
           Text(
             value,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              color: colors.onSurface,
+            ),
           ),
         ],
       ),
@@ -285,11 +524,26 @@ class _TimeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: TextStyle(
-        color: selected ? Colors.blue : Colors.black54,
-        fontWeight: FontWeight.bold,
+    final colors = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 13,
+        vertical: 8,
+      ),
+      decoration: BoxDecoration(
+        color: selected
+            ? colors.primary
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: selected ? colors.onPrimary : colors.onSurfaceVariant,
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+        ),
       ),
     );
   }
@@ -297,38 +551,57 @@ class _TimeButton extends StatelessWidget {
 
 class CandleChartPainter extends CustomPainter {
   final int seed;
+  final Color gridColor;
+  final Color upColor;
+  final Color downColor;
 
-  CandleChartPainter({required this.seed});
+  CandleChartPainter({
+    required this.seed,
+    required this.gridColor,
+    required this.upColor,
+    required this.downColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final random = math.Random(seed);
     const count = 30;
 
-    final wickPaint = Paint()
-      ..strokeWidth = 1.3;
+    // Chart grid
+    final gridPaint = Paint()
+      ..color = gridColor
+      ..strokeWidth = 0.5;
 
-    final bodyPaint = Paint()
-      ..style = PaintingStyle.fill;
+    for (int i = 1; i < 4; i++) {
+      final y = size.height * i / 4;
+      canvas.drawLine(
+        Offset(0, y),
+        Offset(size.width, y),
+        gridPaint,
+      );
+    }
+
+    final wickPaint = Paint()..strokeWidth = 1.3;
+    final bodyPaint = Paint()..style = PaintingStyle.fill;
 
     double previous = size.height * 0.55;
 
     for (int i = 0; i < count; i++) {
       final movement = (random.nextDouble() - 0.48) * 28;
       final open = previous;
+
       final close = (open + movement)
           .clamp(10.0, size.height - 10.0)
           .toDouble();
 
-      final high = math.max(open, close) -
-          random.nextDouble() * 12;
-      final low = math.min(open, close) +
-          random.nextDouble() * 12;
+      final high =
+          math.max(open, close) - random.nextDouble() * 12;
+      final low =
+          math.min(open, close) + random.nextDouble() * 12;
 
       final x = (i + 0.5) * size.width / count;
-      final color = close <= open
-          ? Colors.green
-          : Colors.red;
+
+      final color = close <= open ? upColor : downColor;
 
       wickPaint.color = color;
       bodyPaint.color = color;
@@ -359,6 +632,9 @@ class CandleChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CandleChartPainter oldDelegate) {
-    return oldDelegate.seed != seed;
+    return oldDelegate.seed != seed ||
+        oldDelegate.gridColor != gridColor ||
+        oldDelegate.upColor != upColor ||
+        oldDelegate.downColor != downColor;
   }
 }

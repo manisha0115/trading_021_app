@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../../data/datasources/market/mock_index_price_feed.dart';
@@ -14,15 +13,57 @@ class IndexDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final feed = MockIndexPriceFeed.instance;
     final initialPrice = feed.getPrice(indexName);
 
+    final openingPrice = indexName == 'NIFTY 50'
+        ? MockIndexPriceFeed.niftyOpen
+        : MockIndexPriceFeed.sensexOpen;
+
     return Scaffold(
-      backgroundColor: const Color(0xFF101820),
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF101820),
-        foregroundColor: Colors.white,
-        title: Text(indexName),
+        backgroundColor: colors.surface,
+        foregroundColor: colors.onSurface,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleSpacing: 16,
+        title: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.primary,
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: Text(
+                '021',
+                style: TextStyle(
+                  color: colors.onPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                indexName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
       body: StreamBuilder<IndexTick>(
         stream: feed.updates.where((tick) => tick.symbol == indexName),
@@ -35,146 +76,208 @@ class IndexDetailsScreen extends StatelessWidget {
           }
 
           final currentPrice = snapshot.data?.price ?? initialPrice;
-          final change = currentPrice -
-              (indexName == 'NIFTY 50'
-                  ? MockIndexPriceFeed.niftyOpen
-                  : MockIndexPriceFeed.sensexOpen);
-
-          final changePercent = change /
-              (indexName == 'NIFTY 50'
-                  ? MockIndexPriceFeed.niftyOpen
-                  : MockIndexPriceFeed.sensexOpen) *
-              100;
-
+          final change = currentPrice - openingPrice;
+          final changePercent =
+          openingPrice == 0 ? 0.0 : (change / openingPrice) * 100;
           final isPositive = change >= 0;
+          final lineColor = isPositive ? Colors.green.shade700 : colors.error;
+          final statusColor =
+          feed.isMarketOpen ? Colors.green.shade700 : Colors.orange.shade800;
 
           return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  indexName,
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 17,
+                // Price summary
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.outlineVariant),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            'INDEX VALUE',
+                            style: TextStyle(
+                              color: colors.onSurfaceVariant,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusColor.withOpacity(0.10),
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.circle, size: 7, color: statusColor),
+                                const SizedBox(width: 6),
+                                Text(
+                                  feed.marketStatus,
+                                  style: TextStyle(
+                                    color: statusColor,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        currentPrice.toStringAsFixed(2),
+                        style: TextStyle(
+                          color: colors.onSurface,
+                          fontSize: 34,
+                          height: 1.1,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -1,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(
+                            isPositive
+                                ? Icons.trending_up_rounded
+                                : Icons.trending_down_rounded,
+                            color: lineColor,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '${isPositive ? '+' : ''}${change.toStringAsFixed(2)}  '
+                                '(${isPositive ? '+' : ''}${changePercent.toStringAsFixed(2)}%)',
+                            style: TextStyle(
+                              color: lineColor,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            'NSE · INTRADAY',
+                            style: TextStyle(
+                              color: colors.onSurfaceVariant,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 10),
 
-                Text(
-                  currentPrice.toStringAsFixed(2),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
+                const SizedBox(height: 16),
+
+                // Chart
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.outlineVariant),
                   ),
-                ),
-                const SizedBox(height: 8),
-
-                Text(
-                  '${isPositive ? '+' : ''}${change.toStringAsFixed(2)} '
-                      '(${isPositive ? '+' : ''}${changePercent.toStringAsFixed(2)}%)',
-                  style: TextStyle(
-                    color: isPositive
-                        ? Colors.greenAccent
-                        : Colors.redAccent,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Intraday Performance',
+                        style: TextStyle(
+                          color: colors.onSurface,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Price movement during market hours',
+                        style: TextStyle(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        height: 220,
+                        width: double.infinity,
+                        child: CustomPaint(
+                          painter: _IndexChartPainter(
+                            prices: points,
+                            positive: isPositive,
+                            gridColor: colors.outlineVariant,
+                            lineColor: lineColor,
+                          ),
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: const [
+                          _TimeLabel('9:15'),
+                          _TimeLabel('10:00'),
+                          _TimeLabel('11:00'),
+                          _TimeLabel('12:00'),
+                          _TimeLabel('1:00'),
+                          _TimeLabel('2:00'),
+                          _TimeLabel('3:00'),
+                          _TimeLabel('3:30'),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
 
                 const SizedBox(height: 18),
 
-                Row(
-                  children: [
-                    Icon(
-                      Icons.circle,
-                      size: 10,
-                      color: feed.isMarketOpen
-                          ? Colors.greenAccent
-                          : Colors.orangeAccent,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      feed.marketStatus,
-                      style: TextStyle(
-                        color: feed.isMarketOpen
-                            ? Colors.greenAccent
-                            : Colors.orangeAccent,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const Spacer(),
-                    const Text(
-                      'NSE • INTRADAY',
-                      style: TextStyle(
-                        color: Colors.white54,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 24),
-
-                Container(
-                  height: 280,
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF192630),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: CustomPaint(
-                    painter: _IndexChartPainter(
-                      prices: points,
-                      positive: isPositive,
-                    ),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _TimeLabel('9:15'),
-                    _TimeLabel('10:00'),
-                    _TimeLabel('11:00'),
-                    _TimeLabel('12:00'),
-                    _TimeLabel('1:00'),
-                    _TimeLabel('2:00'),
-                    _TimeLabel('3:00'),
-                    _TimeLabel('3:30'),
-                  ],
-                ),
-
-                const SizedBox(height: 28),
-
-                const Text(
+                Text(
                   'Market Session',
                   style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                    color: colors.onSurface,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 12),
-
-                _sessionRow('Market Opens', '9:15 AM'),
-                _sessionRow('Market Closes', '3:30 PM'),
-                _sessionRow('Trading Days', 'Monday – Friday'),
-
-                const SizedBox(height: 20),
-
-                const Text(
-                  'Market Overview',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.outlineVariant),
+                  ),
+                  child: Column(
+                    children: [
+                      _sessionRow(context, 'Market Opens', '9:15 AM'),
+                      Divider(height: 1, color: colors.outlineVariant),
+                      _sessionRow(context, 'Market Closes', '3:30 PM'),
+                      Divider(height: 1, color: colors.outlineVariant),
+                      _sessionRow(context, 'Trading Days', 'Monday – Friday'),
+                    ],
                   ),
                 ),
               ],
@@ -185,18 +288,31 @@ class IndexDetailsScreen extends StatelessWidget {
     );
   }
 
-  static Widget _sessionRow(String label, String value) {
+  static Widget _sessionRow(
+      BuildContext context,
+      String label,
+      String value,
+      ) {
+    final colors = Theme.of(context).colorScheme;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Colors.white70)),
+          Text(
+            label,
+            style: TextStyle(
+              color: colors.onSurfaceVariant,
+              fontSize: 13,
+            ),
+          ),
           Text(
             value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
+            style: TextStyle(
+              color: colors.onSurface,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -214,8 +330,8 @@ class _TimeLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       value,
-      style: const TextStyle(
-        color: Colors.white54,
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
         fontSize: 9,
       ),
     );
@@ -225,24 +341,28 @@ class _TimeLabel extends StatelessWidget {
 class _IndexChartPainter extends CustomPainter {
   final List<double> prices;
   final bool positive;
+  final Color gridColor;
+  final Color lineColor;
 
   _IndexChartPainter({
     required this.prices,
     required this.positive,
+    required this.gridColor,
+    required this.lineColor,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final chartRect = Rect.fromLTWH(
+      4,
       8,
-      8,
-      size.width - 16,
+      size.width - 8,
       size.height - 16,
     );
 
     final gridPaint = Paint()
-      ..color = Colors.white.withOpacity(0.08)
-      ..strokeWidth = 1;
+      ..color = gridColor.withOpacity(0.55)
+      ..strokeWidth = 0.8;
 
     for (int i = 0; i <= 4; i++) {
       final y = chartRect.top + chartRect.height * i / 4;
@@ -259,16 +379,13 @@ class _IndexChartPainter extends CustomPainter {
     final maxPrice = prices.reduce((a, b) => a > b ? a : b);
     final range = maxPrice - minPrice;
     final safeRange = range == 0 ? 1.0 : range;
-
     final path = Path();
 
     for (int i = 0; i < prices.length; i++) {
       final x = chartRect.left +
           (chartRect.width * i / (prices.length - 1));
-
       final y = chartRect.bottom -
-          ((prices[i] - minPrice) / safeRange) *
-              chartRect.height;
+          ((prices[i] - minPrice) / safeRange) * chartRect.height;
 
       if (i == 0) {
         path.moveTo(x, y);
@@ -276,9 +393,6 @@ class _IndexChartPainter extends CustomPainter {
         path.lineTo(x, y);
       }
     }
-
-    final lineColor =
-    positive ? Colors.greenAccent : Colors.redAccent;
 
     final fillPath = Path.from(path)
       ..lineTo(chartRect.right, chartRect.bottom)
@@ -290,7 +404,7 @@ class _IndexChartPainter extends CustomPainter {
       Paint()
         ..shader = LinearGradient(
           colors: [
-            lineColor.withOpacity(0.25),
+            lineColor.withOpacity(0.22),
             lineColor.withOpacity(0.01),
           ],
           begin: Alignment.topCenter,
@@ -322,6 +436,8 @@ class _IndexChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _IndexChartPainter oldDelegate) {
     return oldDelegate.prices != prices ||
-        oldDelegate.positive != positive;
+        oldDelegate.positive != positive ||
+        oldDelegate.gridColor != gridColor ||
+        oldDelegate.lineColor != lineColor;
   }
 }
