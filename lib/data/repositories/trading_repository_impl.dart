@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import '../../domain/entities/holding.dart';
 import '../../domain/entities/trade_order.dart';
 import '../../domain/repositories/market_repository.dart';
@@ -38,8 +40,30 @@ class TradingRepositoryImpl implements TradingRepository {
     return localDataSource.getOrders();
   }
 
+  // Orders are executed one at a time. Without this, a double tap could read
+  // the same balance twice and spend it twice (read-modify-write race).
+  Future<void> _orderQueue = Future<void>.value();
+
   @override
   Future<TradeOrder> placeOrder({
+    required String symbol,
+    required OrderSide side,
+    required int quantity,
+  }) {
+    final completer = Completer<TradeOrder>();
+    _orderQueue = _orderQueue.then((_) async {
+      try {
+        completer.complete(
+          await _executeOrder(symbol: symbol, side: side, quantity: quantity),
+        );
+      } catch (error, stack) {
+        completer.completeError(error, stack);
+      }
+    });
+    return completer.future;
+  }
+
+  Future<TradeOrder> _executeOrder({
     required String symbol,
     required OrderSide side,
     required int quantity,
@@ -116,9 +140,11 @@ class TradingRepositoryImpl implements TradingRepository {
       } else {
         final newQuantity = existingHolding.quantity + quantity;
 
+        // Rounded (not truncated) weighted average, in paise.
         final newAveragePrice =
             (existingHolding.investedValuePaise +
-                orderValuePaise) ~/
+                orderValuePaise +
+                newQuantity ~/ 2) ~/
                 newQuantity;
 
         holdings[holdingIndex] = existingHolding.copyWith(

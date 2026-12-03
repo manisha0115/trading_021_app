@@ -9,7 +9,7 @@ import '../../../domain/entities/trade_order.dart';
 import '../../../domain/repositories/market_repository.dart';
 import '../../orders/pages/buy_sell_ticket_screen.dart';
 
-class StockDetailsScreen extends StatelessWidget {
+class StockDetailsScreen extends StatefulWidget {
   final String symbol;
 
   const StockDetailsScreen({
@@ -18,45 +18,85 @@ class StockDetailsScreen extends StatelessWidget {
   });
 
   @override
+  State<StockDetailsScreen> createState() =>
+      _StockDetailsScreenState();
+}
+
+class _StockDetailsScreenState extends State<StockDetailsScreen> {
+  String selectedTimeframe = '1D';
+
+  @override
   Widget build(BuildContext context) {
     final repository = getIt<MarketRepository>();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
     final stocks = repository.getStocks().where(
-          (stock) => stock.symbol == symbol,
+          (stock) => stock.symbol == widget.symbol,
     );
 
     if (stocks.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Stock Details')),
-        body: const Center(child: Text('Stock not found')),
+        appBar: AppBar(
+          title: const Text('Stock Details'),
+        ),
+        body: const Center(
+          child: Text('Stock not found'),
+        ),
       );
     }
 
     final stock = stocks.first;
+
+    final buyColor = isDark
+        ? const Color(0xFF4A90D9)
+        : colors.primary;
+
+    final sellColor = isDark
+        ? const Color(0xFFCF625D)
+        : const Color(0xFFBA1A1A);
+
+    final profitColor = isDark
+        ? const Color(0xFF69A9E8)
+        : const Color(0xFF16834A);
+
+    final lossColor = isDark
+        ? const Color(0xFFFF8585)
+        : const Color(0xFFBA1A1A);
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text(
           'Stock Details',
-          style: TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+          ),
         ),
         backgroundColor: colors.surface,
         foregroundColor: colors.onSurface,
         elevation: 0,
         centerTitle: false,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            color: colors.outlineVariant,
+          ),
+        ),
       ),
       body: StreamBuilder<PriceTick>(
         stream: repository.priceUpdates.where(
-              (tick) => tick.symbol == symbol,
+              (tick) => tick.symbol == widget.symbol,
         ),
         builder: (context, snapshot) {
           final currentPricePaise =
-              repository.currentPrices[symbol] ?? stock.pricePaise;
+              repository.currentPrices[widget.symbol] ??
+                  stock.pricePaise;
 
           final price = currentPricePaise / 100;
+
           final change =
               currentPricePaise - stock.previousClosePaise;
 
@@ -65,13 +105,18 @@ class StockDetailsScreen extends StatelessWidget {
               : change / stock.previousClosePaise * 100;
 
           final positive = change >= 0;
-          final priceColor = positive ? Colors.green : Colors.red;
+          final priceColor = positive ? profitColor : lossColor;
 
           return Column(
             children: [
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                  padding: const EdgeInsets.fromLTRB(
+                    16,
+                    12,
+                    16,
+                    20,
+                  ),
                   children: [
                     // Stock overview card
                     Container(
@@ -104,7 +149,8 @@ class StockDetailsScreen extends StatelessWidget {
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  crossAxisAlignment:
+                                  CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       stock.symbol,
@@ -175,15 +221,17 @@ class StockDetailsScreen extends StatelessWidget {
                                 size: 18,
                               ),
                               const SizedBox(width: 5),
-                              Text(
-                                '${positive ? '+' : ''}'
-                                    '₹${(change / 100).toStringAsFixed(2)}'
-                                    ' (${positive ? '+' : ''}'
-                                    '${changePercent.toStringAsFixed(2)}%)',
-                                style: TextStyle(
-                                  color: priceColor,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
+                              Flexible(
+                                child: Text(
+                                  '${positive ? '+' : ''}'
+                                      '₹${(change / 100).toStringAsFixed(2)}'
+                                      ' (${positive ? '+' : ''}'
+                                      '${changePercent.toStringAsFixed(2)}%)',
+                                  style: TextStyle(
+                                    color: priceColor,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 6),
@@ -224,10 +272,10 @@ class StockDetailsScreen extends StatelessWidget {
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            'NSE',
+                            'SIMULATED',
                             style: TextStyle(
                               color: colors.primary,
-                              fontSize: 11,
+                              fontSize: 10,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -250,15 +298,16 @@ class StockDetailsScreen extends StatelessWidget {
                       child: Column(
                         children: [
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            mainAxisAlignment:
+                            MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'DEMO PRICE HISTORY',
+                                'DEMO PRICE HISTORY · $selectedTimeframe',
                                 style: TextStyle(
                                   color: colors.onSurfaceVariant,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.7,
+                                  letterSpacing: 0.5,
                                 ),
                               ),
                               Icon(
@@ -272,10 +321,12 @@ class StockDetailsScreen extends StatelessWidget {
                           Expanded(
                             child: CustomPaint(
                               painter: CandleChartPainter(
-                                seed: symbol.hashCode,
+                                seed: widget.symbol.hashCode ^
+                                selectedTimeframe.hashCode,
+                                timeframe: selectedTimeframe,
                                 gridColor: colors.outlineVariant,
-                                upColor: colors.primary,
-                                downColor: Colors.red,
+                                upColor: profitColor,
+                                downColor: lossColor,
                               ),
                               child: const SizedBox.expand(),
                             ),
@@ -286,7 +337,7 @@ class StockDetailsScreen extends StatelessWidget {
 
                     const SizedBox(height: 12),
 
-                    // Timeframe options
+                    // Interactive timeframe options
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -295,16 +346,30 @@ class StockDetailsScreen extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: colors.surface,
                         borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: colors.outlineVariant.withOpacity(0.5),
+                        ),
                       ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      child: Row(
+                        mainAxisAlignment:
+                        MainAxisAlignment.spaceAround,
                         children: [
-                          _TimeButton(label: '1D', selected: true),
-                          _TimeButton(label: '1W'),
-                          _TimeButton(label: '1M'),
-                          _TimeButton(label: '3M'),
-                          _TimeButton(label: '1Y'),
-                        ],
+                          '1D',
+                          '1W',
+                          '1M',
+                          '3M',
+                          '1Y',
+                        ].map((range) {
+                          return _TimeButton(
+                            label: range,
+                            selected: selectedTimeframe == range,
+                            onTap: () {
+                              setState(() {
+                                selectedTimeframe = range;
+                              });
+                            },
+                          );
+                        }).toList(),
                       ),
                     ),
 
@@ -376,15 +441,18 @@ class StockDetailsScreen extends StatelessWidget {
                     ),
 
                     const SizedBox(height: 18),
-
-
                   ],
                 ),
               ),
 
               // Bottom BUY / SELL actions
               Container(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                padding: const EdgeInsets.fromLTRB(
+                  16,
+                  12,
+                  16,
+                  20,
+                ),
                 decoration: BoxDecoration(
                   color: colors.surface,
                   border: Border(
@@ -400,7 +468,7 @@ class StockDetailsScreen extends StatelessWidget {
                         height: 50,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red,
+                            backgroundColor: sellColor,
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
@@ -412,7 +480,7 @@ class StockDetailsScreen extends StatelessWidget {
                               context,
                               MaterialPageRoute(
                                 builder: (_) => BuySellTicketScreen(
-                                  symbol: symbol,
+                                  symbol: widget.symbol,
                                   side: OrderSide.sell,
                                 ),
                               ),
@@ -434,8 +502,8 @@ class StockDetailsScreen extends StatelessWidget {
                         height: 50,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: colors.primary,
-                            foregroundColor: colors.onPrimary,
+                            backgroundColor: buyColor,
+                            foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(13),
@@ -446,7 +514,7 @@ class StockDetailsScreen extends StatelessWidget {
                               context,
                               MaterialPageRoute(
                                 builder: (_) => BuySellTicketScreen(
-                                  symbol: symbol,
+                                  symbol: widget.symbol,
                                   side: OrderSide.buy,
                                 ),
                               ),
@@ -516,9 +584,11 @@ class StockDetailsScreen extends StatelessWidget {
 class _TimeButton extends StatelessWidget {
   final String label;
   final bool selected;
+  final VoidCallback onTap;
 
   const _TimeButton({
     required this.label,
+    required this.onTap,
     this.selected = false,
   });
 
@@ -526,23 +596,29 @@ class _TimeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 13,
-        vertical: 8,
-      ),
-      decoration: BoxDecoration(
-        color: selected
-            ? colors.primary
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: selected ? colors.onPrimary : colors.onSurfaceVariant,
-          fontWeight: FontWeight.w700,
-          fontSize: 12,
+    return InkWell(
+      borderRadius: BorderRadius.circular(9),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 13,
+          vertical: 8,
+        ),
+        decoration: BoxDecoration(
+          color: selected
+              ? colors.primary
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected
+                ? colors.onPrimary
+                : colors.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
+          ),
         ),
       ),
     );
@@ -551,12 +627,14 @@ class _TimeButton extends StatelessWidget {
 
 class CandleChartPainter extends CustomPainter {
   final int seed;
+  final String timeframe;
   final Color gridColor;
   final Color upColor;
   final Color downColor;
 
   CandleChartPainter({
     required this.seed,
+    required this.timeframe,
     required this.gridColor,
     required this.upColor,
     required this.downColor,
@@ -565,7 +643,24 @@ class CandleChartPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final random = math.Random(seed);
-    const count = 30;
+
+    final count = switch (timeframe) {
+      '1D' => 30,
+      '1W' => 35,
+      '1M' => 40,
+      '3M' => 45,
+      '1Y' => 50,
+      _ => 30,
+    };
+
+    final movementScale = switch (timeframe) {
+      '1D' => 18.0,
+      '1W' => 22.0,
+      '1M' => 26.0,
+      '3M' => 32.0,
+      '1Y' => 38.0,
+      _ => 18.0,
+    };
 
     // Chart grid
     final gridPaint = Paint()
@@ -574,6 +669,7 @@ class CandleChartPainter extends CustomPainter {
 
     for (int i = 1; i < 4; i++) {
       final y = size.height * i / 4;
+
       canvas.drawLine(
         Offset(0, y),
         Offset(size.width, y),
@@ -581,23 +677,29 @@ class CandleChartPainter extends CustomPainter {
       );
     }
 
-    final wickPaint = Paint()..strokeWidth = 1.3;
-    final bodyPaint = Paint()..style = PaintingStyle.fill;
+    final wickPaint = Paint()
+      ..strokeWidth = 1.3;
+
+    final bodyPaint = Paint()
+      ..style = PaintingStyle.fill;
 
     double previous = size.height * 0.55;
 
     for (int i = 0; i < count; i++) {
-      final movement = (random.nextDouble() - 0.48) * 28;
+      final movement =
+          (random.nextDouble() - 0.48) * movementScale;
+
       final open = previous;
 
       final close = (open + movement)
           .clamp(10.0, size.height - 10.0)
           .toDouble();
 
-      final high =
-          math.max(open, close) - random.nextDouble() * 12;
-      final low =
-          math.min(open, close) + random.nextDouble() * 12;
+      final high = math.max(open, close) -
+          random.nextDouble() * 12;
+
+      final low = math.min(open, close) +
+          random.nextDouble() * 12;
 
       final x = (i + 0.5) * size.width / count;
 
@@ -614,13 +716,22 @@ class CandleChartPainter extends CustomPainter {
 
       final top = math.min(open, close);
       final bottom = math.max(open, close);
-      final candleHeight = math.max(3.0, bottom - top);
+
+      final candleHeight = math.max(
+        3.0,
+        bottom - top,
+      );
+
+      final candleWidth = math.min(
+        6.0,
+        size.width / count * 0.65,
+      );
 
       canvas.drawRect(
         Rect.fromLTWH(
-          x - 3,
+          x - candleWidth / 2,
           top,
-          6,
+          candleWidth,
           candleHeight,
         ),
         bodyPaint,
@@ -631,8 +742,11 @@ class CandleChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CandleChartPainter oldDelegate) {
+  bool shouldRepaint(
+      covariant CandleChartPainter oldDelegate,
+      ) {
     return oldDelegate.seed != seed ||
+        oldDelegate.timeframe != timeframe ||
         oldDelegate.gridColor != gridColor ||
         oldDelegate.upColor != upColor ||
         oldDelegate.downColor != downColor;

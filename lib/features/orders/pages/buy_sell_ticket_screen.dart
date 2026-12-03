@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/money.dart';
 import '../../../data/repositories/trading_repository_impl.dart';
 import '../../../di/injection.dart';
 import '../../../domain/entities/holding.dart';
@@ -32,7 +33,6 @@ class _BuySellTicketScreenState extends State<BuySellTicketScreen> {
   final TradingRepository tradingRepository = getIt<TradingRepository>();
   final MarketRepository marketRepository = getIt<MarketRepository>();
 
-  late final Stream<PriceTick> priceStream;
   late Future<int> walletBalanceFuture;
   late Future<List<Holding>> holdingsFuture;
 
@@ -49,8 +49,6 @@ class _BuySellTicketScreenState extends State<BuySellTicketScreen> {
     selectedSymbol = widget.symbol;
     selectedSide = widget.side;
 
-    priceStream = marketRepository.priceUpdates;
-
     walletBalanceFuture = tradingRepository.getWalletBalance();
     holdingsFuture = tradingRepository.getHoldings();
   }
@@ -61,17 +59,8 @@ class _BuySellTicketScreenState extends State<BuySellTicketScreen> {
     super.dispose();
   }
 
-  int get currentPricePaise {
-    final stocks = marketRepository.getStocks();
-
-    final stock = stocks.firstWhere(
-          (item) => item.symbol == selectedSymbol,
-      orElse: () => stocks.first,
-    );
-
-    return marketRepository.currentPrices[selectedSymbol] ??
-        stock.pricePaise;
-  }
+  int get currentPricePaise =>
+      marketRepository.priceListenable(selectedSymbol).value.pricePaise;
 
   int get quantity =>
       int.tryParse(quantityController.text.trim()) ?? 0;
@@ -80,17 +69,7 @@ class _BuySellTicketScreenState extends State<BuySellTicketScreen> {
 
   bool get isBuy => selectedSide == OrderSide.buy;
 
-  String money(int paise) {
-    final amount = (paise.abs() / 100).toStringAsFixed(2);
-    final parts = amount.split('.');
-
-    final grouped = parts.first.replaceAllMapped(
-      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-          (match) => '${match[1]},',
-    );
-
-    return '${paise < 0 ? '-' : ''}₹$grouped.${parts[1]}';
-  }
+  String money(int paise) => Money.format(paise);
 
   void refreshAccountData() {
     setState(() {
@@ -232,8 +211,13 @@ class _BuySellTicketScreenState extends State<BuySellTicketScreen> {
         ? const Color(0xFFFF9B91)
         : const Color(0xFFBA1A1A);
 
-    final buyColor = colors.primary;
-    final sellColor = sellText;
+    final buyColor = isDark
+        ? const Color(0xFF4A90D9)
+        : colors.primary;
+
+    final sellColor = isDark
+        ? const Color(0xFFCF625D)
+        : sellText;
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -259,10 +243,11 @@ class _BuySellTicketScreenState extends State<BuySellTicketScreen> {
           ),
         ),
       ),
-      body: StreamBuilder<PriceTick>(
-        stream: priceStream,
-        builder: (context, priceSnapshot) {
-          final price = currentPricePaise;
+      // Rebuilds only on ticks of the selected stock.
+      body: ValueListenableBuilder<PriceTick>(
+        valueListenable: marketRepository.priceListenable(selectedSymbol),
+        builder: (context, tick, _) {
+          final price = tick.pricePaise;
 
           return FutureBuilder<int>(
             future: walletBalanceFuture,
@@ -624,7 +609,7 @@ class _BuySellTicketScreenState extends State<BuySellTicketScreen> {
                       const SizedBox(height: 12),
 
                       Text(
-                        'Final execution price is taken from the shared simulated market feed when you submit.',
+                        'Your order will be executed at the simulated market price available when you submit it. The final execution price may differ from the displayed price',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: colors.onSurfaceVariant,
@@ -707,12 +692,14 @@ class _BuySellTicketScreenState extends State<BuySellTicketScreen> {
         elevation: 0,
         backgroundColor:
         selected ? selectedColor : Colors.transparent,
-        foregroundColor:
-        selected ? Colors.white : colors.onSurfaceVariant,
+        foregroundColor: selected
+            ? Colors.white
+            : colors.onSurfaceVariant,
         disabledBackgroundColor:
         selected ? selectedColor : Colors.transparent,
-        disabledForegroundColor:
-        selected ? Colors.white : colors.onSurfaceVariant,
+        disabledForegroundColor: selected
+            ? Colors.white
+            : colors.onSurfaceVariant,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(6),
         ),
@@ -720,7 +707,8 @@ class _BuySellTicketScreenState extends State<BuySellTicketScreen> {
       child: Text(
         label,
         style: const TextStyle(
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
         ),
       ),
     );

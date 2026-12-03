@@ -55,6 +55,13 @@ class MarketState extends Equatable {
     return result;
   }
 
+  List<String> get visibleSymbols =>
+      visibleStocks.map((s) => s.symbol).toList(growable: false);
+
+  int get gainersCount => visibleStocks.where((s) => s.changePaise > 0).length;
+
+  int get losersCount => visibleStocks.where((s) => s.changePaise < 0).length;
+
   MarketState copyWith({
     List<Stock>? stocks,
     Map<String, PriceTick>? latestTicks,

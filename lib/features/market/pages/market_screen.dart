@@ -1,4 +1,5 @@
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -7,6 +8,7 @@ import '../../../domain/entities/price_tick.dart';
 import '../../../domain/entities/stock.dart';
 import '../../../domain/repositories/market_repository.dart';
 import '../../stock_detail/pages/stock_details_screen.dart';
+import '../../shared/widgets/live_quote_builder.dart';
 import '../bloc/market_bloc.dart';
 import '../bloc/market_event.dart';
 import '../bloc/market_state.dart';
@@ -71,6 +73,18 @@ class MarketView extends StatelessWidget {
           ],
         ),
         actions: [
+          PopupMenuButton<int>(
+            tooltip: 'Debug: tick rate',
+            icon: const Icon(Icons.speed),
+            initialValue: getIt<MarketRepository>().ticksPerSecondPerStock,
+            onSelected: (rate) => getIt<MarketRepository>().setTickRate(rate),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 1, child: Text('1 tick/s/stock (10/s total)')),
+              PopupMenuItem(value: 5, child: Text('5 ticks/s/stock (50/s total)')),
+              PopupMenuItem(value: 10, child: Text('10 ticks/s/stock (100/s total)')),
+              PopupMenuItem(value: 20, child: Text('20 ticks/s/stock (200/s total)')),
+            ],
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 14),
             child: Center(
@@ -106,6 +120,16 @@ class MarketView extends StatelessWidget {
         ],
       ),
       body: BlocBuilder<MarketBloc, MarketState>(
+        // Ticks only change prices; rows listen to the feed themselves, so the
+        // list is rebuilt only when its structure or header counts change.
+        buildWhen: (prev, curr) =>
+            prev.isLoading != curr.isLoading ||
+            prev.errorMessage != curr.errorMessage ||
+            prev.filter != curr.filter ||
+            prev.searchQuery != curr.searchQuery ||
+            prev.gainersCount != curr.gainersCount ||
+            prev.losersCount != curr.losersCount ||
+            !listEquals(prev.visibleSymbols, curr.visibleSymbols),
         builder: (context, state) {
           if (state.isLoading) {
             return const Center(
@@ -217,6 +241,7 @@ class MarketView extends StatelessWidget {
                       (stock) => _LiveStockPriceTile(
                     key: ValueKey(stock.symbol),
                     symbol: stock.symbol,
+                    name: stock.name,
                     onTap: () {
                       Navigator.push(
                         context,
@@ -403,7 +428,7 @@ class MarketView extends StatelessWidget {
       {'label': 'All', 'value': MarketFilter.all},
       {'label': 'Gainers', 'value': MarketFilter.gainers},
       {'label': 'Losers', 'value': MarketFilter.losers},
-      {'label': 'Watchlist', 'value': MarketFilter.watchlist},
+
     ];
 
     return SingleChildScrollView(
@@ -451,52 +476,29 @@ class MarketView extends StatelessWidget {
 
 class _LiveStockPriceTile extends StatelessWidget {
   final String symbol;
+  final String name;
   final VoidCallback onTap;
 
   const _LiveStockPriceTile({
     super.key,
     required this.symbol,
+    required this.name,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return BlocSelector<
-        MarketBloc,
-        MarketState,
-        ({Stock? stock, PriceTick? tick})>(
-      selector: (state) {
-        Stock? selectedStock;
-
-        for (final item in state.visibleStocks) {
-          if (item.symbol == symbol) {
-            selectedStock = item;
-            break;
-          }
-        }
-
-        return (
-        stock: selectedStock,
-        tick: state.latestTicks[symbol],
-        );
-      },
-      builder: (context, data) {
-        final stock = data.stock;
-
-        if (stock == null) {
-          return const SizedBox.shrink();
-        }
-
-        return _StockPriceTile(
-          symbol: stock.symbol,
-          name: stock.name,
-          price: stock.price,
-          changePercent: stock.changePercent,
-          changePaise: stock.changePaise,
-          tick: data.tick,
-          onTap: onTap,
-        );
-      },
+    return LiveQuoteBuilder(
+      symbol: symbol,
+      builder: (context, tick) => _StockPriceTile(
+        symbol: symbol,
+        name: name,
+        price: tick.pricePaise / 100,
+        changePercent: tick.changePercent,
+        changePaise: tick.changePaise,
+        tick: tick,
+        onTap: onTap,
+      ),
     );
   }
 }
@@ -527,20 +529,34 @@ class _StockPriceTile extends StatelessWidget {
 
     final isGain = changePaise >= 0;
 
+    final isDark = theme.brightness == Brightness.dark;
+
     final movementColor = isGain
-        ? const Color(0xFF047857)
-        : const Color(0xFFBA1A1A);
+        ? (isDark
+        ? const Color(0xFF69E6A6)
+        : const Color(0xFF047857))
+        : (isDark
+        ? const Color(0xFFFF8585)
+        : const Color(0xFFBA1A1A));
 
     final movementContainer = isGain
-        ? const Color(0xFFBDFFDF)
-        : const Color(0xFFFFDAD6);
+        ? (isDark
+        ? const Color(0xFF174B35)
+        : const Color(0xFFBDFFDF))
+        : (isDark
+        ? const Color(0xFF542B30)
+        : const Color(0xFFFFDAD6));
 
     final sign = isGain ? '+' : '-';
 
     final flashColor = tick?.direction == PriceDirection.up
-        ? const Color(0xFFBDFFDF)
+        ? (isDark
+        ? const Color(0xFF174B35)
+        : const Color(0xFFBDFFDF))
         : tick?.direction == PriceDirection.down
-        ? const Color(0xFFFFDAD6)
+        ? (isDark
+        ? const Color(0xFF542B30)
+        : const Color(0xFFFFDAD6))
         : colors.surface;
 
     return Padding(

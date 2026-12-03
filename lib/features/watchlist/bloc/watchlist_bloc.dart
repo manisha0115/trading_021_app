@@ -1,11 +1,8 @@
 
-import 'dart:async';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../domain/entities/stock.dart';
 import '../../../domain/entities/watchlist.dart';
-import '../../../domain/entities/price_tick.dart';
 import '../../../domain/repositories/market_repository.dart';
 import '../../../domain/repositories/watchlist_repository.dart';
 import 'watchlist_event.dart';
@@ -14,8 +11,6 @@ import 'watchlist_state.dart';
 class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
   final WatchlistRepository watchlistRepository;
   final MarketRepository marketRepository;
-
-  StreamSubscription<PriceTick>? _priceSubscription;
 
   WatchlistBloc({
     required this.watchlistRepository,
@@ -29,34 +24,6 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
     on<AddStockToWatchlistEvent>(_onAddStock);
     on<RemoveStockFromWatchlistEvent>(_onRemoveStock);
     on<ReorderWatchlistStocksEvent>(_onReorder);
-
-    // Listen to shared market price updates.
-    _priceSubscription = marketRepository.priceUpdates.listen(
-      _onPriceUpdate,
-    );
-  }
-
-  // Update stock price by symbol, never by list index.
-  void _onPriceUpdate(PriceTick tick) {
-    if (isClosed) return;
-
-    final stockExists = state.stocks.any(
-          (stock) => stock.symbol == tick.symbol,
-    );
-
-    if (!stockExists) return;
-
-    final updatedStocks = state.stocks.map((stock) {
-      if (stock.symbol == tick.symbol) {
-        return stock.copyWith(
-          pricePaise: tick.pricePaise,
-        );
-      }
-
-      return stock;
-    }).toList();
-
-    emit(state.copyWith(stocks: updatedStocks));
   }
 
   Future<void> _onLoad(
@@ -313,12 +280,5 @@ class WatchlistBloc extends Bloc<WatchlistEvent, WatchlistState> {
     }).toList();
 
     await _save(updated, emit);
-  }
-
-  // Cancel price stream subscription.
-  @override
-  Future<void> close() async {
-    await _priceSubscription?.cancel();
-    return super.close();
   }
 }

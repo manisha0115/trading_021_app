@@ -14,15 +14,6 @@ import '../bloc/portfolio_state.dart';
 
 final getIt = GetIt.instance;
 
-// Design colors from holdings.html
-// Portfolio theme colors
-const Color _primary = Color(0xFF36608D);
-const Color _gain = Color(0xFF36608D);
-const Color _gainContainer = Color(0xFFE7EFF6);
-
-const Color _loss = Color(0xFFBA1A1A);
-const Color _lossContainer = Color(0xFFFFDAD6);
-
 class PortfolioScreen extends StatelessWidget {
   const PortfolioScreen({super.key});
 
@@ -44,6 +35,27 @@ class _PortfolioView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final primaryColor = isDark
+        ? const Color(0xFF4A90D9)
+        : const Color(0xFF36608D);
+
+    final gainColor = isDark
+        ? const Color(0xFF69A9E8)
+        : const Color(0xFF36608D);
+
+    final gainContainer = isDark
+        ? const Color(0xFF193653)
+        : const Color(0xFFE7EFF6);
+
+    final lossColor = isDark
+        ? const Color(0xFFFF8585)
+        : const Color(0xFFBA1A1A);
+
+    final lossContainer = isDark
+        ? const Color(0xFF542B30)
+        : const Color(0xFFFFDAD6);
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -59,7 +71,7 @@ class _PortfolioView extends StatelessWidget {
               height: 34,
               width: 34,
               decoration: BoxDecoration(
-                color: _primary,
+                color: primaryColor,
                 borderRadius: BorderRadius.circular(6),
               ),
               alignment: Alignment.center,
@@ -73,11 +85,12 @@ class _PortfolioView extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            const Text(
+            Text(
               'Holdings',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w600,
+                color: colors.onSurface,
               ),
             ),
             const Spacer(),
@@ -87,18 +100,22 @@ class _PortfolioView extends StatelessWidget {
                 vertical: 6,
               ),
               decoration: BoxDecoration(
-                color: _gainContainer,
+                color: gainContainer,
                 borderRadius: BorderRadius.circular(30),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.bolt, size: 15, color: _gain),
-                  SizedBox(width: 4),
+                  Icon(
+                    Icons.bolt,
+                    size: 15,
+                    color: gainColor,
+                  ),
+                  const SizedBox(width: 4),
                   Text(
-                    'NSE Live',
+                    'Mock Live',
                     style: TextStyle(
-                      color: Color(0xFF003827),
+                      color: gainColor,
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                     ),
@@ -120,8 +137,10 @@ class _PortfolioView extends StatelessWidget {
       body: BlocBuilder<PortfolioBloc, PortfolioState>(
         builder: (context, state) {
           if (state.isLoading) {
-            return const Center(
-              child: CircularProgressIndicator(color: _primary),
+            return Center(
+              child: CircularProgressIndicator(
+                color: primaryColor,
+              ),
             );
           }
 
@@ -135,13 +154,15 @@ class _PortfolioView extends StatelessWidget {
                     Icon(
                       Icons.error_outline,
                       size: 42,
-                      color: _loss,
+                      color: lossColor,
                     ),
                     const SizedBox(height: 12),
                     Text(
                       state.errorMessage!,
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: colors.onSurface),
+                      style: TextStyle(
+                        color: colors.onSurface,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     ElevatedButton(
@@ -163,7 +184,7 @@ class _PortfolioView extends StatelessWidget {
           }
 
           return RefreshIndicator(
-            color: _primary,
+            color: primaryColor,
             onRefresh: () async {
               context.read<PortfolioBloc>().add(
                 const LoadPortfolioEvent(),
@@ -171,12 +192,16 @@ class _PortfolioView extends StatelessWidget {
             },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+              padding: const EdgeInsets.fromLTRB(
+                16,
+                18,
+                16,
+                28,
+              ),
               children: [
                 _buildSummaryCard(context, state),
                 const SizedBox(height: 24),
 
-                // Holdings heading and sort controls
                 Row(
                   children: [
                     Expanded(
@@ -234,7 +259,13 @@ class _PortfolioView extends StatelessWidget {
       PortfolioSort sort,
       String label,
       ) {
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isSelected = state.sort == sort;
+
+    final primaryColor = isDark
+        ? const Color(0xFF4A90D9)
+        : const Color(0xFF36608D);
 
     return InkWell(
       borderRadius: BorderRadius.circular(30),
@@ -250,13 +281,13 @@ class _PortfolioView extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: isSelected
-              ? _primary
-              : Theme.of(context).colorScheme.surfaceContainerLow,
+              ? primaryColor
+              : colors.surfaceContainerLow,
           borderRadius: BorderRadius.circular(30),
           border: isSelected
               ? null
               : Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant,
+            color: colors.outlineVariant,
           ),
         ),
         child: Text(
@@ -266,7 +297,7 @@ class _PortfolioView extends StatelessWidget {
             fontWeight: FontWeight.w600,
             color: isSelected
                 ? Colors.white
-                : Theme.of(context).colorScheme.onSurfaceVariant,
+                : colors.onSurfaceVariant,
           ),
         ),
       ),
@@ -278,16 +309,36 @@ class _PortfolioView extends StatelessWidget {
       PortfolioState state,
       ) {
     final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final gainColor = isDark
+        ? const Color(0xFF69A9E8)
+        : const Color(0xFF36608D);
+
+    final gainContainer = isDark
+        ? const Color(0xFF193653)
+        : const Color(0xFFE7EFF6);
+
+    final lossColor = isDark
+        ? const Color(0xFFFF8585)
+        : const Color(0xFFBA1A1A);
+
+    final lossContainer = isDark
+        ? const Color(0xFF542B30)
+        : const Color(0xFFFFDAD6);
+
     final pnl = state.totalProfitLossPaise;
     final isProfit = pnl >= 0;
-    final pnlColor = isProfit ? _gain : _loss;
+    final pnlColor = isProfit ? gainColor : lossColor;
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: colors.outlineVariant),
+        border: Border.all(
+          color: colors.outlineVariant,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,15 +378,15 @@ class _PortfolioView extends StatelessWidget {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: isProfit ? _gainContainer : _lossContainer,
+                  color: isProfit
+                      ? gainContainer
+                      : lossContainer,
                   borderRadius: BorderRadius.circular(30),
                 ),
                 child: Text(
                   '${isProfit ? '+' : ''}${state.totalProfitLossPercent.toStringAsFixed(2)}%',
                   style: TextStyle(
-                    color: isProfit
-                        ? const Color(0xFF003827)
-                        : const Color(0xFF690005),
+                    color: isProfit ? gainColor : lossColor,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
@@ -383,8 +434,9 @@ class _PortfolioView extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     return Column(
-      crossAxisAlignment:
-      alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
       children: [
         Text(
           label,
@@ -408,6 +460,11 @@ class _PortfolioView extends StatelessWidget {
 
   Widget _buildEmptyState(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final primaryColor = isDark
+        ? const Color(0xFF4A90D9)
+        : const Color(0xFF36608D);
 
     return Center(
       child: Padding(
@@ -421,7 +478,9 @@ class _PortfolioView extends StatelessWidget {
           decoration: BoxDecoration(
             color: colors.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: colors.outlineVariant),
+            border: Border.all(
+              color: colors.outlineVariant,
+            ),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -433,9 +492,9 @@ class _PortfolioView extends StatelessWidget {
                   color: colors.surfaceContainerLow,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.account_balance_wallet_outlined,
-                  color: _primary,
+                  color: primaryColor,
                   size: 28,
                 ),
               ),
@@ -476,6 +535,15 @@ class _HoldingTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final gainColor = isDark
+        ? const Color(0xFF69A9E8)
+        : const Color(0xFF36608D);
+
+    final lossColor = isDark
+        ? const Color(0xFFFF8585)
+        : const Color(0xFFBA1A1A);
 
     return BlocSelector<PortfolioBloc, PortfolioState, int>(
       selector: (state) => state.priceFor(
@@ -491,14 +559,16 @@ class _HoldingTile extends StatelessWidget {
         invested == 0 ? 0.0 : (pnl / invested) * 100;
 
         final isProfit = pnl >= 0;
-        final pnlColor = isProfit ? _gain : _loss;
+        final pnlColor = isProfit ? gainColor : lossColor;
 
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
           decoration: BoxDecoration(
             color: colors.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: colors.outlineVariant),
+            border: Border.all(
+              color: colors.outlineVariant,
+            ),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(8),
@@ -641,6 +711,15 @@ class _HoldingTile extends StatelessWidget {
 
   void _showHoldingOptions(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final gainColor = isDark
+        ? const Color(0xFF69A9E8)
+        : const Color(0xFF36608D);
+
+    final lossColor = isDark
+        ? const Color(0xFFFF8585)
+        : const Color(0xFFBA1A1A);
 
     showModalBottomSheet(
       context: context,
@@ -669,17 +748,21 @@ class _HoldingTile extends StatelessWidget {
                 const SizedBox(height: 5),
                 Text(
                   '${holding.quantity} shares available',
-                  style: TextStyle(color: colors.onSurfaceVariant),
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 20),
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.add_circle_outline,
-                    color: _gain,
+                    color: gainColor,
                   ),
                   title: Text(
                     'Buy More',
-                    style: TextStyle(color: colors.onSurface),
+                    style: TextStyle(
+                      color: colors.onSurface,
+                    ),
                   ),
                   onTap: () async {
                     Navigator.pop(sheetContext);
@@ -704,20 +787,22 @@ class _HoldingTile extends StatelessWidget {
                   },
                 ),
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.exit_to_app,
-                    color: _loss,
+                    color: lossColor,
                   ),
-                  title: const Text(
+                  title: Text(
                     'Exit',
                     style: TextStyle(
-                      color: _loss,
+                      color: lossColor,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   subtitle: Text(
                     'Sell your shares',
-                    style: TextStyle(color: colors.onSurfaceVariant),
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
                   onTap: () async {
                     Navigator.pop(sheetContext);

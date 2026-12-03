@@ -4,9 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../di/injection.dart';
+import '../../../core/utils/money.dart';
 import '../../../domain/entities/stock.dart';
+import '../../../domain/entities/trade_order.dart';
 import '../../../domain/repositories/market_repository.dart';
 import '../../../domain/repositories/watchlist_repository.dart';
+import '../../orders/pages/buy_sell_ticket_screen.dart';
+import '../../shared/widgets/live_quote_builder.dart';
 import '../bloc/watchlist_bloc.dart';
 import '../bloc/watchlist_event.dart';
 import '../bloc/watchlist_state.dart';
@@ -218,6 +222,7 @@ class WatchlistView extends StatelessWidget {
                 child: stocks.isEmpty
                     ? _buildEmptyState(context)
                     : ReorderableListView.builder(
+                  buildDefaultDragHandles: false,
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   itemCount: stocks.length,
                   onReorder: (oldIndex, newIndex) {
@@ -338,123 +343,14 @@ class WatchlistView extends StatelessWidget {
   }
 
   Widget _buildStockCard(
-      BuildContext context,
-      Stock stock,
-      int index,
-      ) {
-    final colors = Theme.of(context).colorScheme;
-    final positive = stock.changePaise >= 0;
-    final changeColor = positive ? Colors.green.shade700 : colors.error;
-
-    return Container(
+    BuildContext context,
+    Stock stock,
+    int index,
+  ) {
+    return _WatchlistRow(
       key: ValueKey(stock.symbol),
-      margin: const EdgeInsets.only(bottom: 9),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 13, 8, 13),
-        child: Row(
-          children: [
-            Icon(
-              Icons.drag_indicator,
-              color: colors.outline,
-              size: 21,
-            ),
-            const SizedBox(width: 8),
-            Container(
-              width: 38,
-              height: 38,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(color: colors.outlineVariant),
-              ),
-              child: Text(
-                stock.symbol.substring(0, stock.symbol.length >= 2 ? 2 : 1),
-                style: TextStyle(
-                  color: colors.primary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    stock.symbol,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: colors.onSurface,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'NSE · ${stock.name}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: colors.onSurfaceVariant,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  '₹${stock.price.toStringAsFixed(2)}',
-                  style: TextStyle(
-                    color: colors.onSurface,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${positive ? '+' : ''}${stock.changePercent.toStringAsFixed(2)}%',
-                  style: TextStyle(
-                    color: changeColor,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: 'Remove stock',
-              visualDensity: VisualDensity.compact,
-              onPressed: () {
-                context.read<WatchlistBloc>().add(
-                  RemoveStockFromWatchlistEvent(
-                    symbol: stock.symbol,
-                  ),
-                );
-              },
-              icon: Icon(
-                Icons.close,
-                color: colors.onSurfaceVariant,
-                size: 18,
-              ),
-            ),
-          ],
-        ),
-      ),
+      stock: stock,
+      index: index,
     );
   }
 
@@ -692,6 +588,141 @@ class WatchlistView extends StatelessWidget {
   void contextAddStock(BuildContext context, String symbol) {
     context.read<WatchlistBloc>().add(
       AddStockToWatchlistEvent(symbol: symbol),
+    );
+  }
+}
+
+/// One watchlist row. Static info comes from [stock]; the price, change and
+/// flash come from the shared feed, bound by symbol.
+class _WatchlistRow extends StatelessWidget {
+  const _WatchlistRow({super.key, required this.stock, required this.index});
+
+  final Stock stock;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(8);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: LiveQuoteBuilder(
+        symbol: stock.symbol,
+        builder: (context, tick) {
+          final positive = tick.changePaise >= 0;
+          final changeColor = positive ? Colors.green.shade700 : colors.error;
+
+          return Material(
+            color: colors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: BorderSide(color: colors.outlineVariant),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => BuySellTicketScreen(
+                    symbol: stock.symbol,
+                    side: OrderSide.buy,
+                  ),
+                ),
+              ),
+              child: PriceFlash(
+                tick: tick,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 12),
+                  child: Row(
+                    children: [
+                      ReorderableDragStartListener(
+                        index: index,
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Icon(
+                            Icons.drag_indicator,
+                            color: colors.outline,
+                            size: 21,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              stock.symbol,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: colors.onSurface,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'NSE · ${stock.name}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: colors.onSurfaceVariant,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            Money.format(tick.pricePaise),
+                            style: TextStyle(
+                              color: colors.onSurface,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${Money.format(tick.changePaise, signed: true)}  '
+                            '(${positive ? '+' : ''}${tick.changePercent.toStringAsFixed(2)}%)',
+                            style: TextStyle(
+                              color: changeColor,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                      IconButton(
+                        tooltip: 'Remove stock',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () =>
+                            context.read<WatchlistBloc>().add(
+                                  RemoveStockFromWatchlistEvent(
+                                    symbol: stock.symbol,
+                                  ),
+                                ),
+                        icon: Icon(
+                          Icons.close,
+                          color: colors.onSurfaceVariant,
+                          size: 18,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

@@ -68,7 +68,9 @@ class _PinLockScreenState extends State<PinLockScreen> {
   }
 
   Future<void> verifyPin() async {
-    if (!mounted || isVerifying || enteredPin.length != pinLength) return;
+    if (!mounted || isVerifying || enteredPin.length != pinLength) {
+      return;
+    }
 
     setState(() {
       isVerifying = true;
@@ -76,48 +78,31 @@ class _PinLockScreenState extends State<PinLockScreen> {
 
     try {
       if (isFirstTime) {
-        if (!isConfirming) {
-          firstPin = enteredPin;
-
-          setState(() {
-            enteredPin = '';
-            isConfirming = true;
-            isVerifying = false;
-          });
-          return;
-        }
-
-        if (firstPin == enteredPin) {
-          await storage.write(key: 'user_pin', value: enteredPin);
-
-          if (!mounted) return;
-          openMarketScreen();
-        } else {
-          setState(() {
-            enteredPin = '';
-            firstPin = '';
-            isConfirming = false;
-            isVerifying = false;
-          });
-
-          showError('PIN does not match. Create your PIN again.');
-        }
+        // First-time user: save PIN immediately.
+        await storage.write(
+          key: 'user_pin',
+          value: enteredPin,
+        );
       } else {
+        // Existing user: verify saved PIN.
         final savedPin = await storage.read(key: 'user_pin');
 
-        if (!mounted) return;
+        if (savedPin == null || enteredPin != savedPin) {
+          if (!mounted) return;
 
-        if (enteredPin == savedPin) {
-          openMarketScreen();
-        } else {
           setState(() {
             enteredPin = '';
             isVerifying = false;
           });
 
           showError('Incorrect PIN. Please try again.');
+          return;
         }
       }
+
+      if (!mounted) return;
+
+      openMarketScreen();
     } catch (e) {
       if (!mounted) return;
 
@@ -126,14 +111,13 @@ class _PinLockScreenState extends State<PinLockScreen> {
         isVerifying = false;
       });
 
-      showError('Something went wrong. Please try again.');
-      debugPrint('PIN verification error: $e');
+      showError('Unable to save or verify PIN. Please try again.');
+      debugPrint('PIN error: $e');
     }
   }
 
   void openMarketScreen() {
-    Navigator.pushReplacement(
-      context,
+    Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => const TradingHomeScreen(),
       ),
@@ -166,7 +150,7 @@ class _PinLockScreenState extends State<PinLockScreen> {
     }
 
     final instruction = isFirstTime
-        ? (isConfirming ? 'Confirm your 4-digit PIN' : 'Create your 4-digit PIN')
+        ? 'Create your 4-digit PIN'
         : 'Enter your 4-digit PIN';
 
     return Scaffold(
@@ -247,11 +231,9 @@ class _PinLockScreenState extends State<PinLockScreen> {
                             const SizedBox(height: 18),
                             Text(
                               isVerifying
-                                  ? 'Verifying PIN...'
+                                  ? 'Saving PIN...'
                                   : isFirstTime
-                                  ? (isConfirming
-                                  ? 'Re-enter the PIN to confirm'
-                                  : 'Choose a secure PIN')
+                                  ? 'Choose a secure PIN'
                                   : 'Your account is protected',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colors.onSurfaceVariant,
